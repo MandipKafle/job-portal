@@ -1,0 +1,52 @@
+import { NextRequest } from 'next/server';
+import { dbConnect } from '@/lib/mongodb';
+import { getAuthenticatedUser } from '@/lib/auth';
+import { apiResponse, apiError } from '@/lib/api-response';
+import User from '@/models/User';
+
+export async function GET(request: NextRequest) {
+  try {
+    await dbConnect();
+    const currentUser = getAuthenticatedUser(request);
+    if (!currentUser || currentUser.role !== 'admin') {
+      return apiError('Forbidden. Administrator access required.', 403);
+    }
+
+    const users = await User.find({}).select('-password').sort({ createdAt: -1 });
+    return apiResponse({ data: users });
+  } catch (error: any) {
+    return apiError(error.message || 'Failed to fetch users.', 500);
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  try {
+    await dbConnect();
+    const currentUser = getAuthenticatedUser(request);
+    if (!currentUser || currentUser.role !== 'admin') {
+      return apiError('Forbidden. Administrator access required.', 403);
+    }
+
+    const { userId, isVerified } = await request.json();
+    if (!userId) {
+      return apiError('User ID is required.', 400);
+    }
+
+    const updatedUser = await User.findByIdAndUpdate(
+      userId,
+      { isVerified },
+      { new: true }
+    ).select('-password');
+
+    if (!updatedUser) {
+      return apiError('User not found.', 404);
+    }
+
+    return apiResponse({
+      message: 'User verification status updated.',
+      data: updatedUser,
+    });
+  } catch (error: any) {
+    return apiError(error.message || 'Failed to update user.', 500);
+  }
+}
