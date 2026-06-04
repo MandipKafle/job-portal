@@ -1,34 +1,31 @@
-import mongoose, { Schema } from 'mongoose';
+import mongoose, { Schema } from "mongoose";
 
 const MessageSchema = new Schema(
   {
+    conversationId: {
+      type: Schema.Types.ObjectId,
+      ref: "Conversation",
+      required: true,
+    },
     senderId: {
       type: Schema.Types.ObjectId,
-      ref: 'User',
+      ref: "User",
       required: true,
       index: true,
     },
     receiverId: {
       type: Schema.Types.ObjectId,
-      ref: 'User',
+      ref: "User",
       required: true,
       index: true,
     },
-    content: {
-      type: String,
-      required: true,
-      trim: true,
-    },
-    read: {
-      type: Boolean,
-      default: false,
-      required: true,
-    },
+    content: { type: String, required: true, trim: true },
+    read: { type: Boolean, default: false, required: true },
+    deliveredAt: { type: Date, default: null },
+    readAt: { type: Date, default: null },
   },
-  {
-    timestamps: true,
-  }
+  { timestamps: true },
 );
 
-// Prevent mongoose from compiling the model multiple times during Next.js live development reload
-export default mongoose.models.Message || mongoose.model('Message', MessageSchema);
+export default mongoose.models.Message ||
+  mongoose.model("Message", MessageSchema);

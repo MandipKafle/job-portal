@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
     const application = await ApplicationService.createApplication(user.userId, body);
 
     return apiResponse({
-      message: 'Application submitted successfully. Undergoing admin review.',
+      message: 'Application submitted successfully.',
       data: application,
       status: 201,
     });

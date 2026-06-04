@@ -63,7 +63,7 @@ export default function ApplicationModeration() {
     <div className="flex flex-col gap-6 max-w-7xl mx-auto text-white">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Applications Management</h1>
-        <p className="text-gray-400 mt-1">Review candidate profiles, screen job submissions, and forward applications to recruiters.</p>
+        <p className="text-gray-400 mt-1">Review candidate profiles and track application states across recruiter evaluation stages.</p>
       </div>
 
       {/* Search and Filter */}
@@ -163,28 +163,11 @@ export default function ApplicationModeration() {
                 )}
               </div>
 
-              {/* Action Buttons */}
+              {/* Action Status */}
               <div className="flex items-center shrink-0 w-full lg:w-auto">
-                {app.status === 'applied' ? (
-                  <button
-                    disabled={actionLoading !== null}
-                    onClick={() => handleForward(app._id)}
-                    className="w-full lg:w-48 py-2.5 px-4 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
-                  >
-                    {actionLoading === app._id ? (
-                      'Forwarding...'
-                    ) : (
-                      <>
-                        <span>Forward to Recruiter</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </>
-                    )}
-                  </button>
-                ) : (
-                  <span className="text-xs font-semibold text-gray-500 border border-white/5 px-3 py-2 rounded-xl">
-                    Processed / Forwarded
-                  </span>
-                )}
+                <span className="text-xs font-semibold text-gray-400 border border-white/5 px-3 py-2 rounded-xl capitalize">
+                  {app.status === 'applied' ? 'Pending Recruiter' : app.status}
+                </span>
               </div>
             </div>
           ))}

@@ -17,16 +17,15 @@ export class ApplicationService {
     const application = await Application.create({
       ...parsed,
       candidateId,
-      status: 'applied', // Starts as applied (goes to admin review)
+      status: 'forwarded', // Instantly forwarded, bypassing admin approval
     });
 
-    // Notify admins
-    const admins = await User.find({ role: 'admin' });
-    for (const admin of admins) {
+    // Notify Recruiter directly of the application
+    if (job && job.recruiterId) {
       await NotificationService.createNotification(
-        admin._id.toString(),
+        job.recruiterId.toString(),
         'New Job Application Submitted',
-        `A candidate has applied for "${job.title}". Awaiting admin forwarding review.`
+        `A candidate has applied for your job post "${job.title}".`
       );
     }
 

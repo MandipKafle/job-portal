@@ -1,43 +1,52 @@
-'use client';
+"use client";
 
-import Link from 'next/link';
-import { motion } from 'framer-motion';
-import { Search, MapPin, Compass, Briefcase, ShieldAlert, ArrowRight, TrendingUp } from 'lucide-react';
+import Link from "next/link";
+import ThemeToggle from "@/components/ThemeToggle";
+import { motion } from "framer-motion";
+import {
+  Search,
+  MapPin,
+  Compass,
+  Briefcase,
+  ShieldAlert,
+  ArrowRight,
+  TrendingUp,
+} from "lucide-react";
 
 export default function Home() {
   const featuredJobs = [
     {
-      id: '1',
-      title: 'Senior Full Stack Engineer',
-      company: 'TechFlow Solutions',
-      location: 'San Francisco, CA',
-      type: 'Full-time',
+      id: "1",
+      title: "Senior Full Stack Engineer",
+      company: "TechFlow Solutions",
+      location: "San Francisco, CA",
+      type: "Full-time",
       isRemote: true,
-      salary: '$140k - $180k',
-      tags: ['Next.js', 'React', 'TypeScript', 'MongoDB'],
-      logoColor: 'from-amber-500 to-yellow-600',
+      salary: "$140k - $180k",
+      tags: ["Next.js", "React", "TypeScript", "MongoDB"],
+      logoColor: "from-amber-500 to-yellow-600",
     },
     {
-      id: '2',
-      title: 'Lead Product Designer',
-      company: 'Aura Interactive',
-      location: 'New York, NY',
-      type: 'Contract',
+      id: "2",
+      title: "Lead Product Designer",
+      company: "Aura Interactive",
+      location: "New York, NY",
+      type: "Contract",
       isRemote: true,
-      salary: '$90 - $120 / hr',
-      tags: ['Figma', 'UI/UX', 'Design Systems', 'Prototyping'],
-      logoColor: 'from-yellow-400 to-amber-600',
+      salary: "$90 - $120 / hr",
+      tags: ["Figma", "UI/UX", "Design Systems", "Prototyping"],
+      logoColor: "from-yellow-400 to-amber-600",
     },
     {
-      id: '3',
-      title: 'Data Platform Architect',
-      company: 'StellarData Inc',
-      location: 'Austin, TX',
-      type: 'Full-time',
+      id: "3",
+      title: "Data Platform Architect",
+      company: "StellarData Inc",
+      location: "Austin, TX",
+      type: "Full-time",
       isRemote: false,
-      salary: '$160k - $210k',
-      tags: ['PostgreSQL', 'Go', 'Kubernetes', 'AWS'],
-      logoColor: 'from-amber-600 to-yellow-500',
+      salary: "$160k - $210k",
+      tags: ["PostgreSQL", "Go", "Kubernetes", "AWS"],
+      logoColor: "from-amber-600 to-yellow-500",
     },
   ];
 
@@ -64,18 +73,30 @@ export default function Home() {
               Find Jobs
               <span className="absolute bottom-0 left-0 w-full h-0.5 bg-[#F4B400] rounded" />
             </Link>
-            <Link href="/" className="hover:text-[#F4B400] transition-colors py-1">
+            <Link
+              href="/"
+              className="hover:text-[#F4B400] transition-colors py-1"
+            >
               Companies
             </Link>
-            <Link href="/admin" className="hover:text-[#F4B400] transition-colors py-1">
+            <Link
+              href="/admin"
+              className="hover:text-[#F4B400] transition-colors py-1"
+            >
               Admin Portal
             </Link>
-            <Link href="/recruiter" className="hover:text-[#F4B400] transition-colors py-1">
+            <Link
+              href="/recruiter"
+              className="hover:text-[#F4B400] transition-colors py-1"
+            >
               Post a Job
             </Link>
           </nav>
 
           <div className="flex items-center gap-4">
+            <div className="flex items-center gap-4">
+              <ThemeToggle />
+            </div>
             <Link
               href="/login"
               className="px-4 py-2 text-sm font-semibold hover:text-[#F4B400] transition-colors"
@@ -103,10 +124,14 @@ export default function Home() {
           </div>
 
           <h1 className="text-5xl md:text-6xl font-bold leading-tight tracking-tight text-white mb-6">
-            Find the next <span className="gradient-text font-extrabold">milestone</span> in your tech career.
+            Find the next{" "}
+            <span className="gradient-text font-extrabold">milestone</span> in
+            your tech career.
           </h1>
           <p className="text-lg md:text-xl text-gray-400 mb-8 leading-relaxed">
-            HireWave bridges the gap between ambitious professionals and top tier technology organizations. Seamless role-based controls, real-time messaging, and application tracking.
+            HireWave bridges the gap between ambitious professionals and top
+            tier technology organizations. Seamless role-based controls,
+            real-time messaging, and application tracking.
           </p>
 
           {/* Search Bar - Large Hero Search Bar with Pill shape & focus animations */}
@@ -143,9 +168,12 @@ export default function Home() {
               <div className="w-12 h-12 rounded-2xl bg-amber-500/10 flex items-center justify-center text-[#F4B400] mb-6 group-hover:scale-110 transition-transform">
                 <Compass className="w-6 h-6" />
               </div>
-              <h3 className="font-bold text-xl mb-2 text-white">Candidate Hub</h3>
+              <h3 className="font-bold text-xl mb-2 text-white">
+                Candidate Hub
+              </h3>
               <p className="text-gray-400 text-sm leading-relaxed mb-6">
-                Discover jobs tailored to your skills, upload resumes, track real-time applications status, and message recruiters.
+                Discover jobs tailored to your skills, upload resumes, track
+                real-time applications status, and message recruiters.
               </p>
             </div>
             <Link
@@ -165,9 +193,12 @@ export default function Home() {
               <div className="w-12 h-12 rounded-2xl bg-amber-500/10 flex items-center justify-center text-[#F4B400] mb-6 group-hover:scale-110 transition-transform">
                 <Briefcase className="w-6 h-6" />
               </div>
-              <h3 className="font-bold text-xl mb-2 text-white">Recruiter Suite</h3>
+              <h3 className="font-bold text-xl mb-2 text-white">
+                Recruiter Suite
+              </h3>
               <p className="text-gray-400 text-sm leading-relaxed mb-6">
-                Publish listings, evaluate profiles, communicate instantly with applicants, and manage recruitment lifecycles.
+                Publish listings, evaluate profiles, communicate instantly with
+                applicants, and manage recruitment lifecycles.
               </p>
             </div>
             <Link
@@ -187,9 +218,12 @@ export default function Home() {
               <div className="w-12 h-12 rounded-2xl bg-amber-500/10 flex items-center justify-center text-[#F4B400] mb-6 group-hover:scale-110 transition-transform">
                 <ShieldAlert className="w-6 h-6" />
               </div>
-              <h3 className="font-bold text-xl mb-2 text-white">Admin Console</h3>
+              <h3 className="font-bold text-xl mb-2 text-white">
+                Admin Console
+              </h3>
               <p className="text-gray-400 text-sm leading-relaxed mb-6">
-                Audit system health, moderate jobs and applications, manage role permissions, and view key operational metrics.
+                Audit system health, moderate jobs and applications, manage role
+                permissions, and view key operational metrics.
               </p>
             </div>
             <Link
@@ -206,8 +240,12 @@ export default function Home() {
         <section className="mb-20">
           <div className="flex items-center justify-between mb-8">
             <div>
-              <h2 className="text-3xl font-bold text-white">Featured Job Openings</h2>
-              <p className="text-gray-400 mt-1">Hand-picked premium roles updated today</p>
+              <h2 className="text-3xl font-bold text-white">
+                Featured Job Openings
+              </h2>
+              <p className="text-gray-400 mt-1">
+                Hand-picked premium roles updated today
+              </p>
             </div>
             <button className="text-sm font-semibold text-[#F4B400] hover:underline">
               View All Jobs &rarr;
@@ -218,11 +256,16 @@ export default function Home() {
             {featuredJobs.map((job) => (
               <motion.div
                 key={job.id}
-                whileHover={{ scale: 1.01, borderColor: 'rgba(244, 180, 0, 0.25)' }}
+                whileHover={{
+                  scale: 1.01,
+                  borderColor: "rgba(244, 180, 0, 0.25)",
+                }}
                 className="bg-[#1A1A1A] p-6 rounded-3xl border border-white/5 flex flex-col md:flex-row md:items-center justify-between gap-6 hover:shadow-2xl hover:shadow-amber-500/5 transition-all"
               >
                 <div className="flex gap-4 items-start">
-                  <div className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${job.logoColor} shrink-0 flex items-center justify-center text-black font-black text-lg`}>
+                  <div
+                    className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${job.logoColor} shrink-0 flex items-center justify-center text-black font-black text-lg`}
+                  >
                     {job.company.substring(0, 1)}
                   </div>
                   <div>
@@ -230,7 +273,9 @@ export default function Home() {
                       {job.title}
                     </h3>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-400 mt-1">
-                      <span className="font-semibold text-gray-200">{job.company}</span>
+                      <span className="font-semibold text-gray-200">
+                        {job.company}
+                      </span>
                       <span>&bull;</span>
                       <span>{job.location}</span>
                       {job.isRemote && (
@@ -257,7 +302,9 @@ export default function Home() {
 
                 <div className="flex items-center justify-between md:justify-end gap-6 border-t md:border-t-0 pt-4 md:pt-0 border-white/5">
                   <div className="text-left md:text-right">
-                    <span className="block text-lg font-bold text-white">{job.salary}</span>
+                    <span className="block text-lg font-bold text-white">
+                      {job.salary}
+                    </span>
                     <span className="text-xs text-gray-500">{job.type}</span>
                   </div>
                   <button className="bg-white/10 hover:bg-[#F4B400] hover:text-black text-white text-sm font-semibold px-5 py-2.5 rounded-full transition-all hover:scale-105">
@@ -272,16 +319,28 @@ export default function Home() {
         {/* Stats Grid */}
         <section className="bg-[#1A1A1A] border border-white/5 rounded-3xl p-10 grid grid-cols-1 sm:grid-cols-3 gap-8 text-center mb-12">
           <div>
-            <span className="block text-4xl md:text-5xl font-extrabold text-[#F4B400] tracking-tight">12,500+</span>
-            <span className="block text-sm text-gray-400 font-semibold mt-2">Active Technical Roles</span>
+            <span className="block text-4xl md:text-5xl font-extrabold text-[#F4B400] tracking-tight">
+              12,500+
+            </span>
+            <span className="block text-sm text-gray-400 font-semibold mt-2">
+              Active Technical Roles
+            </span>
           </div>
           <div>
-            <span className="block text-4xl md:text-5xl font-extrabold text-amber-500 tracking-tight">920+</span>
-            <span className="block text-sm text-gray-400 font-semibold mt-2">Vetted Hiring Companies</span>
+            <span className="block text-4xl md:text-5xl font-extrabold text-amber-500 tracking-tight">
+              920+
+            </span>
+            <span className="block text-sm text-gray-400 font-semibold mt-2">
+              Vetted Hiring Companies
+            </span>
           </div>
           <div>
-            <span className="block text-4xl md:text-5xl font-extrabold text-yellow-400 tracking-tight">45,000+</span>
-            <span className="block text-sm text-gray-400 font-semibold mt-2">Candidates Placed</span>
+            <span className="block text-4xl md:text-5xl font-extrabold text-yellow-400 tracking-tight">
+              45,000+
+            </span>
+            <span className="block text-sm text-gray-400 font-semibold mt-2">
+              Candidates Placed
+            </span>
           </div>
         </section>
       </main>
@@ -296,12 +355,19 @@ export default function Home() {
             <span className="font-bold text-white text-base">HireWave</span>
           </div>
           <p className="text-sm">
-            &copy; {new Date().getFullYear()} HireWave. Designed with premium aesthetics for optimal developer recruitment.
+            &copy; {new Date().getFullYear()} HireWave. Designed with premium
+            aesthetics for optimal developer recruitment.
           </p>
           <div className="flex gap-6 text-sm">
-            <Link href="/" className="hover:text-white transition-colors">Privacy</Link>
-            <Link href="/" className="hover:text-white transition-colors">Terms</Link>
-            <Link href="/" className="hover:text-white transition-colors">Support</Link>
+            <Link href="/" className="hover:text-white transition-colors">
+              Privacy
+            </Link>
+            <Link href="/" className="hover:text-white transition-colors">
+              Terms
+            </Link>
+            <Link href="/" className="hover:text-white transition-colors">
+              Support
+            </Link>
           </div>
         </div>
       </footer>

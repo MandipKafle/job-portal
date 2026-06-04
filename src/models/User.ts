@@ -24,6 +24,7 @@ const CandidateProfileSchema = new Schema({
   experience: [ExperienceSchema],
   education: [EducationSchema],
   resumeUrl: { type: String },
+  interests: [{ type: String }],
 });
 
 const RecruiterProfileSchema = new Schema({

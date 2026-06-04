@@ -1,8 +1,21 @@
-'use client';
+"use client";
 
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Users, ShieldAlert, Activity, Settings, LogOut, Search, FileText } from 'lucide-react';
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState, useRef } from "react";
+const io: any = require("socket.io-client");
+import {
+  LayoutDashboard,
+  Users,
+  ShieldAlert,
+  Activity,
+  Settings,
+  LogOut,
+  Search,
+  FileText,
+  MessageSquare,
+} from "lucide-react";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export default function AdminLayout({
   children,
@@ -10,35 +23,62 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  // Removed unreadTotal and socketRef state since admin does not have a messages section
 
   const handleLogout = async () => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
+      await fetch("/api/auth/logout", { method: "POST" });
     } catch (err) {
-      console.error('Error during logout:', err);
+      console.error("Error during logout:", err);
     }
-    document.cookie = 'user-role=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT';
-    window.location.href = '/login';
+    document.cookie =
+      "user-role=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT";
+    window.location.href = "/login";
   };
 
   const navItems = [
-    { href: '/admin', label: 'Overview', icon: LayoutDashboard, color: 'text-emerald-500' },
-    { href: '/admin/users', label: 'User Management', icon: Users, color: 'text-blue-500' },
-    { href: '/admin/jobs', label: 'Job Moderation', icon: ShieldAlert, color: 'text-amber-500' },
-    { href: '/admin/applications', label: 'Applications', icon: FileText, color: 'text-indigo-500' },
+    {
+      href: "/admin",
+      label: "Overview",
+      icon: LayoutDashboard,
+      color: "text-emerald-500",
+    },
+    {
+      href: "/admin/users",
+      label: "User Management",
+      icon: Users,
+      color: "text-blue-500",
+    },
+    {
+      href: "/admin/jobs",
+      label: "Job Moderation",
+      icon: ShieldAlert,
+      color: "text-amber-500",
+    },
+    {
+      href: "/admin/applications",
+      label: "Applications",
+      icon: FileText,
+      color: "text-indigo-500",
+    },
   ];
 
+  // Removed unread count polling/socket listener
+
   return (
-    <div className="flex min-h-screen bg-[#111111] text-white">
+    <div className="flex min-h-screen bg-background text-foreground transition-colors duration-200">
       {/* Sidebar Panel */}
-      <aside className="w-64 bg-[#0D0D0D] text-gray-300 hidden md:flex flex-col border-r border-white/5">
+      <aside className="w-64 bg-sidebar text-text-secondary hidden md:flex flex-col border-r border-border transition-colors duration-200">
         {/* Brand */}
-        <div className="h-18 px-6 flex items-center gap-2 border-b border-white/5 shrink-0">
+        <div className="h-18 px-6 flex items-center gap-2 border-b border-border shrink-0 transition-colors duration-200">
           <span className="w-7 h-7 rounded bg-emerald-600 flex items-center justify-center text-white font-extrabold text-sm">
             A
           </span>
-          <span className="font-bold text-white tracking-tight">
-            HireWave <span className="text-emerald-500 font-extrabold text-xs">ADMIN</span>
+          <span className="font-bold text-foreground tracking-tight">
+            HireWave{" "}
+            <span className="text-emerald-500 font-extrabold text-xs">
+              ADMIN
+            </span>
           </span>
         </div>
 
@@ -53,11 +93,13 @@ export default function AdminLayout({
                 href={item.href}
                 className={`flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all border ${
                   isActive
-                    ? 'bg-white/5 text-white border-white/5'
-                    : 'border-transparent text-gray-400 hover:bg-white/5 hover:text-white'
+                    ? "bg-white/5 text-white border-white/5"
+                    : "border-transparent text-gray-400 hover:bg-white/5 hover:text-white"
                 }`}
               >
-                <Icon className={`w-5 h-5 ${isActive ? item.color : 'text-gray-500'}`} />
+                <Icon
+                  className={`w-5 h-5 ${isActive ? item.color : "text-gray-500"}`}
+                />
                 {item.label}
               </Link>
             );
@@ -65,7 +107,7 @@ export default function AdminLayout({
         </nav>
 
         {/* Footer Actions */}
-        <div className="p-4 border-t border-white/5">
+        <div className="p-4 border-t border-border">
           <button
             onClick={handleLogout}
             className="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-xl text-xs font-semibold bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 border border-rose-500/20 hover:text-white transition-all cursor-pointer"
@@ -79,16 +121,16 @@ export default function AdminLayout({
       {/* Main Wrapper */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header */}
-        <header className="h-18 bg-[#0D0D0D] border-b border-white/5 flex items-center justify-between px-6 shrink-0 shadow-md">
+        <header className="h-18 bg-sidebar border-b border-border flex items-center justify-between px-6 shrink-0 shadow-sm transition-colors duration-200">
           {/* Mobile logo indicator */}
           <div className="flex items-center gap-2 md:hidden">
             <span className="w-6 h-6 rounded bg-emerald-600 flex items-center justify-center text-white font-extrabold text-xs">
               A
             </span>
-            <span className="font-bold text-white text-sm">HireWave</span>
+            <span className="font-bold text-foreground text-sm">HireWave</span>
           </div>
 
-          <div className="hidden sm:flex items-center gap-2 bg-white/5 px-3 py-1.5 rounded-xl border border-white/10">
+          <div className="hidden sm:flex items-center gap-2 bg-card px-3 py-1.5 rounded-xl border border-border">
             <Search className="w-4 h-4 text-gray-500" />
             <input
               type="text"
@@ -105,13 +147,19 @@ export default function AdminLayout({
               <div className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center font-bold text-xs">
                 AD
               </div>
-              <span className="hidden sm:block text-xs font-semibold text-gray-300">Admin Portal</span>
+              <span className="hidden sm:block text-xs font-semibold text-gray-300">
+                Admin Portal
+              </span>
+              {/* Removed unread messages badge */}
+              <div className="ml-3">
+                <ThemeToggle />
+              </div>
             </div>
           </div>
         </header>
 
         {/* Content Portal */}
-        <main className="flex-1 overflow-y-auto p-6 md:p-8 bg-[#111111]">
+        <main className="flex-1 overflow-y-auto p-6 md:p-8 bg-background transition-colors duration-200">
           {children}
         </main>
       </div>
