@@ -38,14 +38,6 @@ const ROLE_PATHS = [
     href: "/register",
     cta: "Start hiring",
   },
-  {
-    number: "03",
-    title: "For administrators",
-    description:
-      "Review every posting before it goes live and keep the board useful for everyone.",
-    href: "/login",
-    cta: "Open the admin console",
-  },
 ];
 
 export default function Home() {
