@@ -14,10 +14,10 @@ export async function POST(request: NextRequest) {
       data: user,
       status: 201,
     });
-  } catch (error: any) {
-    if (error.name === 'ZodError') {
-      return apiError('Validation failed.', 400, error.errors);
+  } catch (error: unknown) {
+    if ((error instanceof Error && error.name === "ZodError")) {
+      return apiError('Validation failed.', 400, (error as { errors?: unknown }).errors);
     }
-    return apiError(error.message || 'Registration failed.', 400);
+    return apiError((error instanceof Error ? error.message : String(error)) || 'Registration failed.', 400);
   }
 }

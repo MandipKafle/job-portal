@@ -33,8 +33,8 @@ export async function GET(request: NextRequest, context: RouteContext) {
       .lean();
 
     return apiResponse({ data: messages });
-  } catch (err: any) {
-    return apiError(err.message || "Failed to list messages");
+  } catch (err: unknown) {
+    return apiError((err instanceof Error ? err.message : String(err)) || "Failed to list messages");
   }
 }
 
@@ -58,7 +58,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
     // determine receiver as the other participant
     const other = convo.participants.find(
-      (p: any) => String(p) !== String(user.userId),
+      (p: { toString: () => string }) => String(p) !== String(user.userId),
     );
 
     const msg = await Message.create({
@@ -113,8 +113,8 @@ export async function POST(request: NextRequest, context: RouteContext) {
     }
 
     return apiResponse({ data: msg });
-  } catch (err: any) {
-    return apiError(err.message || "Failed to send message");
+  } catch (err: unknown) {
+    return apiError((err instanceof Error ? err.message : String(err)) || "Failed to send message");
   }
 }
 
@@ -145,7 +145,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
     // support different mongoose/mongo return shapes
     const modifiedCount =
-      (res as any)?.modifiedCount ?? (res as any)?.nModified ?? 0;
+      (res as { modifiedCount?: number; nModified?: number })?.modifiedCount ?? (res as { nModified?: number })?.nModified ?? 0;
 
     // emit unread count update for this conversation and the receiver (user)
     try {
@@ -165,7 +165,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     }
 
     return apiResponse({ data: { modifiedCount } });
-  } catch (err: any) {
-    return apiError(err.message || "Failed to mark messages as read");
+  } catch (err: unknown) {
+    return apiError((err instanceof Error ? err.message : String(err)) || "Failed to mark messages as read");
   }
 }

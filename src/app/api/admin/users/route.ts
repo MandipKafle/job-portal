@@ -16,8 +16,8 @@ export async function GET(request: NextRequest) {
       .select("-password")
       .sort({ createdAt: -1 });
     return apiResponse({ data: users });
-  } catch (error: any) {
-    return apiError(error.message || "Failed to fetch users.", 500);
+  } catch (error: unknown) {
+    return apiError((error instanceof Error ? error.message : String(error)) || "Failed to fetch users.", 500);
   }
 }
 
@@ -34,7 +34,7 @@ export async function PATCH(request: NextRequest) {
       return apiError("User ID is required.", 400);
     }
 
-    const updates: any = {};
+    const updates: Record<string, unknown> = {};
     if (typeof isVerified === "boolean") updates.isVerified = isVerified;
     if (role && typeof role === "string") updates.role = role;
 
@@ -54,7 +54,7 @@ export async function PATCH(request: NextRequest) {
       message: "User verification status updated.",
       data: updatedUser,
     });
-  } catch (error: any) {
-    return apiError(error.message || "Failed to update user.", 500);
+  } catch (error: unknown) {
+    return apiError((error instanceof Error ? error.message : String(error)) || "Failed to update user.", 500);
   }
 }

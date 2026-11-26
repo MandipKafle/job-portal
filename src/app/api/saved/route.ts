@@ -14,8 +14,8 @@ export async function GET(request: NextRequest) {
       "jobId",
     );
     return apiResponse({ data: saved });
-  } catch (err: any) {
-    return apiError(err.message || "Failed to fetch saved jobs.", 500);
+  } catch (err: unknown) {
+    return apiError((err instanceof Error ? err.message : String(err)) || "Failed to fetch saved jobs.", 500);
   }
 }
 
@@ -35,8 +35,8 @@ export async function POST(request: NextRequest) {
 
     const created = await SavedJob.create({ userId: user.userId, jobId });
     return apiResponse({ data: created, status: 201 });
-  } catch (err: any) {
-    return apiError(err.message || "Failed to save job.", 500);
+  } catch (err: unknown) {
+    return apiError((err instanceof Error ? err.message : String(err)) || "Failed to save job.", 500);
   }
 }
 
@@ -56,7 +56,7 @@ export async function DELETE(request: NextRequest) {
     if (!removed) return apiError("Saved job not found.", 404);
 
     return apiResponse({ data: removed });
-  } catch (err: any) {
-    return apiError(err.message || "Failed to remove saved job.", 500);
+  } catch (err: unknown) {
+    return apiError((err instanceof Error ? err.message : String(err)) || "Failed to remove saved job.", 500);
   }
 }

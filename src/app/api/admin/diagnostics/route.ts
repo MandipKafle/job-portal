@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
     }
 
     return apiError('Invalid diagnostic action.', 400);
-  } catch (error: any) {
-    return apiError(error.message || 'Failed to run diagnostics.', 500);
+  } catch (error: unknown) {
+    return apiError((error instanceof Error ? error.message : String(error)) || 'Failed to run diagnostics.', 500);
   }
 }

@@ -1,30 +1,41 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, useRef } from "react";
-const io: any = require("socket.io-client");
+import io from "socket.io-client";
 import {
+  Briefcase,
   LayoutDashboard,
+  MessageSquare,
   PlusCircle,
   Users,
-  MessageSquare,
-  Building2,
-  LogOut,
-  Briefcase,
 } from "lucide-react";
-import ThemeToggle from "@/components/ThemeToggle";
+import AppShell, { type NavItem } from "@/components/AppShell";
+import { initials } from "@/lib/format";
+
+type Me = {
+  name?: string;
+  companyName?: string;
+  recruiterProfile?: {
+    companyName?: string;
+  };
+};
+
+type Conversation = {
+  unreadCount?: number;
+};
 
 export default function RecruiterLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const pathname = usePathname();
   const router = useRouter();
   const [checkingAuth, setCheckingAuth] = useState(true);
+  const [me, setMe] = useState<Me | null>(null);
   const [unreadTotal, setUnreadTotal] = useState<number>(0);
-  const socketRef = useRef<any | null>(null);
+  const socketRef = useRef<ReturnType<typeof io> | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -37,7 +48,8 @@ export default function RecruiterLayout({
           router.push("/login");
           return;
         }
-      } catch (err) {
+        setMe(json.data as Me);
+      } catch {
         if (mounted) router.push("/login");
       } finally {
         if (mounted) setCheckingAuth(false);
@@ -48,23 +60,26 @@ export default function RecruiterLayout({
     };
   }, [router]);
 
-  // initialize socket and unread counts
   useEffect(() => {
-    // fetch initial conversations to compute unread total
     let mounted = true;
+
+    const countUnread = (conversations: Conversation[]) =>
+      conversations.reduce(
+        (total, conversation) => total + (conversation.unreadCount || 0),
+        0,
+      );
+
     (async () => {
       try {
-        const r = await fetch("/api/conversations");
-        const json = await r.json();
-        const convos = json?.data || [];
+        const response = await fetch("/api/conversations");
+        const json = await response.json();
+        const conversations = Array.isArray(json?.data)
+          ? (json.data as Conversation[])
+          : [];
         if (!mounted) return;
-        const total = (convos || []).reduce(
-          (acc: number, c: any) => acc + (c.unreadCount || 0),
-          0,
-        );
-        setUnreadTotal(total);
-      } catch (e) {
-        // ignore
+        setUnreadTotal(countUnread(conversations));
+      } catch {
+        // Unread counts are non-critical.
       }
     })();
 
@@ -74,36 +89,28 @@ export default function RecruiterLayout({
         { withCredentials: true },
       );
       socketRef.current = socket;
-      socket.on("connect", () => {
-        // console.log('recruiter socket connected', socket.id);
+      socket.on("unread_update", () => {
+        fetch("/api/conversations")
+          .then((response) => response.json())
+          .then((json) => {
+            const conversations = Array.isArray(json?.data)
+              ? (json.data as Conversation[])
+              : [];
+            setUnreadTotal(countUnread(conversations));
+          })
+          .catch(() => {});
       });
-      socket.on("unread_update", (payload: any) => {
-        // payload: { conversationId, userId, unreadCount }
-        // adjust only if it concerns this user
-        try {
-          // fetch latest convos (simple and robust)
-          fetch("/api/conversations")
-            .then((r) => r.json())
-            .then((j) => {
-              const convs = j?.data || [];
-              const tot = (convs || []).reduce(
-                (acc: number, c: any) => acc + (c.unreadCount || 0),
-                0,
-              );
-              setUnreadTotal(tot);
-            })
-            .catch(() => {});
-        } catch (e) {}
-      });
-    } catch (e) {
-      console.warn("socket init failed", e);
+    } catch {
+      // Socket initialization is best-effort.
     }
 
     return () => {
       mounted = false;
       try {
-        if (socketRef.current) socketRef.current.disconnect();
-      } catch (e) {}
+        socketRef.current?.disconnect();
+      } catch {
+        // Ignore disconnect errors.
+      }
     };
   }, []);
 
@@ -118,151 +125,61 @@ export default function RecruiterLayout({
     window.location.href = "/login";
   };
 
-  const navItems = [
-    {
-      href: "/recruiter",
-      label: "Hiring Board",
-      icon: LayoutDashboard,
-      color: "text-[#F4B400]",
-    },
-    {
-      href: "/recruiter/jobs/new",
-      label: "Post new Job",
-      icon: PlusCircle,
-      color: "text-emerald-500",
-    },
-    {
-      href: "/recruiter/jobs",
-      label: "Manage Jobs",
-      icon: Briefcase,
-      color: "text-blue-500",
-    },
-    {
-      href: "/recruiter/applications",
-      label: "Candidates & Applications",
-      icon: Users,
-      color: "text-indigo-500",
-    },
+  const navItems: NavItem[] = [
+    { href: "/recruiter", label: "Overview", icon: LayoutDashboard },
+    { href: "/recruiter/jobs", label: "Jobs", icon: Briefcase },
+    { href: "/recruiter/jobs/new", label: "New job", icon: PlusCircle },
+    { href: "/recruiter/applications", label: "Applications", icon: Users },
     {
       href: "/recruiter/messages",
       label: "Messages",
       icon: MessageSquare,
-      color: "text-pink-400",
+      badge: unreadTotal,
     },
   ];
 
+  const company =
+    me?.recruiterProfile?.companyName || me?.companyName || "Your organization";
+
   if (checkingAuth) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-[#111111] text-white">
-        <div>Checking authentication…</div>
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <p className="eyebrow">Checking session…</p>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground transition-colors duration-200">
-      {/* Sidebar Panel */}
-      <aside className="w-64 bg-sidebar text-text-secondary hidden md:flex flex-col border-r border-border transition-colors duration-200">
-        {/* Brand */}
-        <div className="h-18 px-6 flex items-center gap-2 border-b border-border shrink-0 transition-colors duration-200">
-          <span className="w-7 h-7 rounded bg-[#F4B400] flex items-center justify-center text-black font-extrabold text-sm">
-            R
-          </span>
-          <span className="font-bold text-foreground tracking-tight">
-            HireWave{" "}
-            <span className="text-[#F4B400] font-extrabold text-xs">
-              RECRUITER
-            </span>
+    <AppShell
+      roleLabel="Recruiter"
+      homeHref="/recruiter"
+      navItems={navItems}
+      user={{
+        name: me?.name,
+        subtitle: company,
+        initials: initials(me?.name),
+      }}
+      headerNote={
+        <div className="flex items-baseline gap-2">
+          <span className="eyebrow">Organization</span>
+          <span className="max-w-56 truncate text-[12px] font-medium text-foreground">
+            {company}
           </span>
         </div>
-
-        {/* Navigation Menu */}
-        <nav className="flex-1 px-4 py-6 flex flex-col gap-1.5 text-sm font-medium">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all border ${
-                  isActive
-                    ? "bg-white/5 text-white border-white/5"
-                    : "border-transparent text-gray-400 hover:bg-white/5 hover:text-white"
-                }`}
-              >
-                <Icon
-                  className={`w-5 h-5 ${isActive ? item.color : "text-gray-500"}`}
-                />
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* Footer Actions */}
-        <div className="p-4 border-t border-border">
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-xl text-xs font-semibold bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 border border-rose-500/20 hover:text-white transition-all cursor-pointer"
-          >
-            <LogOut className="w-4 h-4" />
-            Sign Out
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Wrapper */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Header */}
-        <header className="h-18 bg-sidebar border-b border-border flex items-center justify-between px-6 shrink-0 shadow-sm transition-colors duration-200">
-          {/* Mobile logo indicator */}
-          <div className="flex items-center gap-2 md:hidden">
-            <span className="w-6 h-6 rounded bg-[#F4B400] flex items-center justify-center text-black font-extrabold text-xs">
-              R
-            </span>
-            <span className="font-bold text-white text-sm">HireWave</span>
-          </div>
-
-          <div className="hidden sm:block text-sm text-gray-400 font-semibold">
-            Organization:{" "}
-            <span className="text-foreground">GlobalTech Solutions</span>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <Link
-              href="/recruiter/jobs/new"
-              className="gradient-bg text-black px-4 py-2 rounded-full text-xs font-semibold hover:brightness-110 shadow-sm transition-all flex items-center gap-1.5 hover:scale-105"
-            >
-              <PlusCircle className="w-4 h-4" />
-              Create Job Post
-            </Link>
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-amber-500/10 flex items-center justify-center text-[#F4B400] font-bold text-xs">
-                GT
-              </div>
-              <span className="hidden sm:block text-xs font-semibold text-gray-300">
-                Hiring Admin
-              </span>
-              <div className="ml-3">
-                {unreadTotal > 0 && (
-                  <span className="inline-flex items-center justify-center px-2 py-0.5 text-[11px] font-semibold rounded-full bg-rose-500 text-white">
-                    {unreadTotal}
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="flex items-center gap-4">
-              <ThemeToggle />
-            </div>
-          </div>
-        </header>
-
-        {/* Content Portal */}
-        <main className="flex-1 overflow-y-auto p-6 md:p-8 bg-background transition-colors duration-200">
-          {children}
-        </main>
-      </div>
-    </div>
+      }
+      headerActions={
+        <Link href="/recruiter/jobs/new" className="btn btn-primary btn-sm">
+          <PlusCircle
+            className="h-3.5 w-3.5"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <span className="hidden sm:inline">New job</span>
+        </Link>
+      }
+      onLogout={handleLogout}
+    >
+      {children}
+    </AppShell>
   );
 }

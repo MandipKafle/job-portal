@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
         }
       }
     });
-  } catch (error: any) {
-    return apiError(error.message || 'Failed to fetch admin stats.', 500);
+  } catch (error: unknown) {
+    return apiError((error instanceof Error ? error.message : String(error)) || 'Failed to fetch admin stats.', 500);
   }
 }

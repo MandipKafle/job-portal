@@ -23,7 +23,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       message: 'Notification marked as read successfully.',
       data: notification,
     });
-  } catch (error: any) {
-    return apiError(error.message || 'Failed to update notification.', 400);
+  } catch (error: unknown) {
+    return apiError((error instanceof Error ? error.message : String(error)) || 'Failed to update notification.', 400);
   }
 }

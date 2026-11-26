@@ -17,7 +17,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       message: 'Application forwarded to recruiter successfully.',
       data: application,
     });
-  } catch (error: any) {
-    return apiError(error.message || 'Failed to forward application.', 400);
+  } catch (error: unknown) {
+    return apiError((error instanceof Error ? error.message : String(error)) || 'Failed to forward application.', 400);
   }
 }

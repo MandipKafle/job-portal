@@ -1,374 +1,455 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import ThemeToggle from "@/components/ThemeToggle";
-import { motion } from "framer-motion";
 import {
-  Search,
-  MapPin,
-  Compass,
-  Briefcase,
-  ShieldAlert,
   ArrowRight,
-  TrendingUp,
+  ArrowUpRight,
+  Search,
 } from "lucide-react";
+import Logo from "@/components/Logo";
+import ThemeToggle from "@/components/ThemeToggle";
+import { formatDate, formatSalary } from "@/lib/format";
+
+type Job = {
+  _id: string;
+  title: string;
+  company: string;
+  location: string;
+  salaryMin: number;
+  salaryMax: number;
+  createdAt?: string;
+};
+
+const ROLE_PATHS = [
+  {
+    number: "01",
+    title: "For candidates",
+    description:
+      "Build a profile once, see roles that match your skills, and keep every application in one place.",
+    href: "/register",
+    cta: "Create a candidate profile",
+  },
+  {
+    number: "02",
+    title: "For recruiters",
+    description:
+      "Post a role, review applicants without spreadsheets, and message shortlisted people directly.",
+    href: "/register",
+    cta: "Start hiring",
+  },
+  {
+    number: "03",
+    title: "For administrators",
+    description:
+      "Review every posting before it goes live and keep the board useful for everyone.",
+    href: "/login",
+    cta: "Open the admin console",
+  },
+];
 
 export default function Home() {
-  const featuredJobs = [
-    {
-      id: "1",
-      title: "Senior Full Stack Engineer",
-      company: "TechFlow Solutions",
-      location: "San Francisco, CA",
-      type: "Full-time",
-      isRemote: true,
-      salary: "$140k - $180k",
-      tags: ["Next.js", "React", "TypeScript", "MongoDB"],
-      logoColor: "from-amber-500 to-yellow-600",
-    },
-    {
-      id: "2",
-      title: "Lead Product Designer",
-      company: "Aura Interactive",
-      location: "New York, NY",
-      type: "Contract",
-      isRemote: true,
-      salary: "$90 - $120 / hr",
-      tags: ["Figma", "UI/UX", "Design Systems", "Prototyping"],
-      logoColor: "from-yellow-400 to-amber-600",
-    },
-    {
-      id: "3",
-      title: "Data Platform Architect",
-      company: "StellarData Inc",
-      location: "Austin, TX",
-      type: "Full-time",
-      isRemote: false,
-      salary: "$160k - $210k",
-      tags: ["PostgreSQL", "Go", "Kubernetes", "AWS"],
-      logoColor: "from-amber-600 to-yellow-500",
-    },
-  ];
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState("");
+  const [stats, setStats] = useState({
+    openRoles: 0,
+    companies: 0,
+    recent: 0,
+  });
+
+  useEffect(() => {
+    let mounted = true;
+
+    (async () => {
+      try {
+        const response = await fetch("/api/jobs");
+        const json = await response.json();
+        if (!mounted) return;
+
+        if (!response.ok || !json?.success) {
+          throw new Error(json?.error || "Could not load open roles.");
+        }
+
+        const loadedJobs: Job[] = Array.isArray(json.data) ? json.data : [];
+        const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+
+        setJobs(loadedJobs);
+        setStats({
+          openRoles: loadedJobs.length,
+          companies: new Set(loadedJobs.map((job) => job.company)).size,
+          recent: loadedJobs.filter(
+            (job) =>
+              job.createdAt &&
+              new Date(job.createdAt).getTime() >= weekAgo,
+          ).length,
+        });
+      } catch (err: unknown) {
+        if (mounted) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Could not load open roles.",
+          );
+        }
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const filteredJobs = useMemo(() => {
+    const term = submittedQuery.trim().toLowerCase();
+    if (!term) return jobs.slice(0, 8);
+
+    return jobs
+      .filter((job) =>
+        [job.title, job.company, job.location]
+          .join(" ")
+          .toLowerCase()
+          .includes(term),
+      )
+      .slice(0, 8);
+  }, [jobs, submittedQuery]);
+
+  const handleSearch = (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmittedQuery(query);
+    document.getElementById("roles")?.scrollIntoView({ behavior: "smooth" });
+  };
 
   return (
-    <div className="flex flex-col min-h-screen relative overflow-hidden bg-[#111111] text-white">
-      {/* Dynamic Background Accents */}
-      <div className="absolute top-[-20%] left-[-10%] w-[500px] h-[500px] rounded-full bg-amber-500/5 blur-[120px] animate-pulse-slow pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[-5%] w-[600px] h-[600px] rounded-full bg-yellow-500/5 blur-[120px] pointer-events-none" />
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="sticky top-0 z-40 border-b border-border bg-background">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-6">
+          <Logo />
 
-      {/* Navigation Header */}
-      <header className="sticky top-0 z-50 glass backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-6 h-18 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2">
-            <span className="w-8 h-8 rounded-lg bg-[#F4B400] flex items-center justify-center text-black font-extrabold text-lg shadow-md shadow-amber-500/30">
-              H
-            </span>
-            <span className="font-bold text-xl tracking-tight text-white">
-              Hire<span className="gradient-text font-extrabold">Wave</span>
-            </span>
-          </Link>
-
-          <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-gray-400">
-            <Link href="/" className="text-white font-semibold relative py-1">
-              Find Jobs
-              <span className="absolute bottom-0 left-0 w-full h-0.5 bg-[#F4B400] rounded" />
-            </Link>
+          <nav
+            className="hidden items-center gap-7 text-[13px] font-medium text-muted md:flex"
+            aria-label="Main"
+          >
+            <a href="#roles" className="transition-colors hover:text-foreground">
+              Open roles
+            </a>
+            <a href="#how" className="transition-colors hover:text-foreground">
+              How it works
+            </a>
             <Link
-              href="/"
-              className="hover:text-[#F4B400] transition-colors py-1"
+              href="/login"
+              className="transition-colors hover:text-foreground"
             >
-              Companies
-            </Link>
-            <Link
-              href="/admin"
-              className="hover:text-[#F4B400] transition-colors py-1"
-            >
-              Admin Portal
-            </Link>
-            <Link
-              href="/recruiter"
-              className="hover:text-[#F4B400] transition-colors py-1"
-            >
-              Post a Job
+              For recruiters
             </Link>
           </nav>
 
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-4">
-              <ThemeToggle />
-            </div>
-            <Link
-              href="/login"
-              className="px-4 py-2 text-sm font-semibold hover:text-[#F4B400] transition-colors"
-            >
-              Sign In
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <ThemeToggle />
+            <Link href="/login" className="btn btn-ghost btn-sm">
+              Sign in
             </Link>
-            <Link
-              href="/register"
-              className="gradient-bg text-black px-5 py-2.5 rounded-full text-sm font-semibold hover:brightness-110 shadow-md shadow-amber-500/10 transition-all hover:scale-[1.03]"
-            >
-              Get Started
+            <Link href="/register" className="btn btn-primary btn-sm">
+              Get started
             </Link>
           </div>
         </div>
       </header>
 
-      {/* Hero Section */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-6 py-12 md:py-24 flex flex-col justify-center">
-        <div className="max-w-3xl mb-16">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 mb-6">
-            <span className="w-2 h-2 rounded-full bg-[#F4B400] animate-pulse" />
-            <span className="text-xs font-semibold text-amber-400">
-              Over 2,400 new tech jobs listed today
-            </span>
-          </div>
-
-          <h1 className="text-5xl md:text-6xl font-bold leading-tight tracking-tight text-white mb-6">
-            Find the next{" "}
-            <span className="gradient-text font-extrabold">milestone</span> in
-            your tech career.
-          </h1>
-          <p className="text-lg md:text-xl text-gray-400 mb-8 leading-relaxed">
-            HireWave bridges the gap between ambitious professionals and top
-            tier technology organizations. Seamless role-based controls,
-            real-time messaging, and application tracking.
-          </p>
-
-          {/* Search Bar - Large Hero Search Bar with Pill shape & focus animations */}
-          <div className="bg-[#1A1A1A] p-2.5 rounded-full flex flex-col md:flex-row gap-2 shadow-2xl max-w-2xl border border-white/10 hover:border-amber-500/30 transition-all">
-            <div className="flex-1 flex items-center px-4 py-2 border-b md:border-b-0 md:border-r border-white/5 gap-2">
-              <Search className="w-5 h-5 text-gray-500" />
-              <input
-                type="text"
-                placeholder="Job title, keywords, or skills..."
-                className="bg-transparent border-0 outline-none w-full text-sm text-white placeholder-gray-500"
-              />
-            </div>
-            <div className="flex flex-1 items-center px-4 py-2 gap-2">
-              <MapPin className="w-5 h-5 text-gray-500" />
-              <input
-                type="text"
-                placeholder="City, state, or Remote..."
-                className="bg-transparent border-0 outline-none w-full text-sm text-white placeholder-gray-500"
-              />
-            </div>
-            <button className="gradient-bg text-black font-semibold text-sm px-8 py-3.5 rounded-full hover:brightness-110 shadow-lg shadow-amber-500/10 transition-all flex items-center justify-center gap-2">
-              Search
-            </button>
-          </div>
-        </div>
-
-        {/* User Role Quick Gateways */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-20">
-          <motion.div
-            whileHover={{ scale: 1.02, y: -4 }}
-            className="bg-[#1A1A1A] p-8 rounded-3xl border border-white/5 hover:border-amber-500/20 transition-all group flex flex-col justify-between"
-          >
+      <main>
+        <section className="border-b border-border">
+          <div className="mx-auto grid max-w-6xl gap-12 px-5 py-14 sm:px-6 md:py-20 lg:grid-cols-[1.2fr_0.8fr] lg:gap-16 lg:py-24">
             <div>
-              <div className="w-12 h-12 rounded-2xl bg-amber-500/10 flex items-center justify-center text-[#F4B400] mb-6 group-hover:scale-110 transition-transform">
-                <Compass className="w-6 h-6" />
-              </div>
-              <h3 className="font-bold text-xl mb-2 text-white">
-                Candidate Hub
-              </h3>
-              <p className="text-gray-400 text-sm leading-relaxed mb-6">
-                Discover jobs tailored to your skills, upload resumes, track
-                real-time applications status, and message recruiters.
+              <p className="eyebrow">
+                Technical hiring, without the noise
               </p>
-            </div>
-            <Link
-              href="/candidate"
-              className="inline-flex items-center gap-2 text-sm font-semibold text-[#F4B400] hover:text-[#FFC72C]"
-            >
-              Explore Candidate Portal
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </motion.div>
-
-          <motion.div
-            whileHover={{ scale: 1.02, y: -4 }}
-            className="bg-[#1A1A1A] p-8 rounded-3xl border border-white/5 hover:border-amber-500/20 transition-all group flex flex-col justify-between"
-          >
-            <div>
-              <div className="w-12 h-12 rounded-2xl bg-amber-500/10 flex items-center justify-center text-[#F4B400] mb-6 group-hover:scale-110 transition-transform">
-                <Briefcase className="w-6 h-6" />
-              </div>
-              <h3 className="font-bold text-xl mb-2 text-white">
-                Recruiter Suite
-              </h3>
-              <p className="text-gray-400 text-sm leading-relaxed mb-6">
-                Publish listings, evaluate profiles, communicate instantly with
-                applicants, and manage recruitment lifecycles.
+              <h1 className="display mt-5 text-[44px] leading-[1.02] sm:text-6xl lg:text-[72px]">
+                Work worth doing,
+                <br />
+                <em className="italic text-primary">with people who notice.</em>
+              </h1>
+              <p className="mt-6 max-w-xl text-[15px] leading-7 text-muted">
+                HireWave is a focused job board for engineers, designers, and
+                data people. Every role is reviewed before it goes live, and
+                every application stays visible from first look to final reply.
               </p>
-            </div>
-            <Link
-              href="/recruiter"
-              className="inline-flex items-center gap-2 text-sm font-semibold text-[#F4B400] hover:text-[#FFC72C]"
-            >
-              Access Hiring Suite
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </motion.div>
 
-          <motion.div
-            whileHover={{ scale: 1.02, y: -4 }}
-            className="bg-[#1A1A1A] p-8 rounded-3xl border border-white/5 hover:border-amber-500/20 transition-all group flex flex-col justify-between"
-          >
-            <div>
-              <div className="w-12 h-12 rounded-2xl bg-amber-500/10 flex items-center justify-center text-[#F4B400] mb-6 group-hover:scale-110 transition-transform">
-                <ShieldAlert className="w-6 h-6" />
-              </div>
-              <h3 className="font-bold text-xl mb-2 text-white">
-                Admin Console
-              </h3>
-              <p className="text-gray-400 text-sm leading-relaxed mb-6">
-                Audit system health, moderate jobs and applications, manage role
-                permissions, and view key operational metrics.
-              </p>
-            </div>
-            <Link
-              href="/admin"
-              className="inline-flex items-center gap-2 text-sm font-semibold text-[#F4B400] hover:text-[#FFC72C]"
-            >
-              Open Dashboard Console
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </motion.div>
-        </section>
-
-        {/* Featured Job Postings */}
-        <section className="mb-20">
-          <div className="flex items-center justify-between mb-8">
-            <div>
-              <h2 className="text-3xl font-bold text-white">
-                Featured Job Openings
-              </h2>
-              <p className="text-gray-400 mt-1">
-                Hand-picked premium roles updated today
-              </p>
-            </div>
-            <button className="text-sm font-semibold text-[#F4B400] hover:underline">
-              View All Jobs &rarr;
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4">
-            {featuredJobs.map((job) => (
-              <motion.div
-                key={job.id}
-                whileHover={{
-                  scale: 1.01,
-                  borderColor: "rgba(244, 180, 0, 0.25)",
-                }}
-                className="bg-[#1A1A1A] p-6 rounded-3xl border border-white/5 flex flex-col md:flex-row md:items-center justify-between gap-6 hover:shadow-2xl hover:shadow-amber-500/5 transition-all"
+              <form
+                onSubmit={handleSearch}
+                className="mt-8 flex max-w-xl flex-col gap-2 sm:flex-row"
+                role="search"
               >
-                <div className="flex gap-4 items-start">
-                  <div
-                    className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${job.logoColor} shrink-0 flex items-center justify-center text-black font-black text-lg`}
-                  >
-                    {job.company.substring(0, 1)}
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-lg text-white hover:text-[#F4B400] transition-colors cursor-pointer">
-                      {job.title}
-                    </h3>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-400 mt-1">
-                      <span className="font-semibold text-gray-200">
-                        {job.company}
-                      </span>
-                      <span>&bull;</span>
-                      <span>{job.location}</span>
-                      {job.isRemote && (
-                        <>
-                          <span>&bull;</span>
-                          <span className="text-emerald-400 font-semibold bg-emerald-500/10 px-2 py-0.5 rounded text-xs">
-                            Remote
-                          </span>
-                        </>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap gap-2 mt-4">
-                      {job.tags.map((tag) => (
-                        <span
-                          key={tag}
-                          className="bg-white/5 text-gray-400 text-xs px-3 py-1 rounded-md font-medium"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
+                <div className="relative flex-1">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <label htmlFor="role-search" className="sr-only">
+                    Search open roles
+                  </label>
+                  <input
+                    id="role-search"
+                    type="search"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Search by title, company, or location"
+                    className="input pl-9"
+                  />
                 </div>
+                <button type="submit" className="btn btn-primary">
+                  Search roles
+                </button>
+              </form>
 
-                <div className="flex items-center justify-between md:justify-end gap-6 border-t md:border-t-0 pt-4 md:pt-0 border-white/5">
-                  <div className="text-left md:text-right">
-                    <span className="block text-lg font-bold text-white">
-                      {job.salary}
-                    </span>
-                    <span className="text-xs text-gray-500">{job.type}</span>
+              <p className="mt-4 text-[12px] text-muted">
+                No account needed to browse.{" "}
+                <Link href="/register" className="link">
+                  Create one to apply
+                </Link>
+                .
+              </p>
+            </div>
+
+            <aside
+              id="how"
+              className="border-t border-border pt-7 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-1"
+            >
+              <p className="eyebrow">How it works</p>
+              <ol className="mt-5 space-y-5">
+                <li className="grid grid-cols-[2rem_1fr] gap-3">
+                  <span className="font-mono text-[11px] text-primary">01</span>
+                  <div>
+                    <h2 className="text-[13px] font-medium">Make a profile</h2>
+                    <p className="mt-1 text-[12px] leading-5 text-muted">
+                      Skills, interests, and a resume. One page, no cover letter
+                      required.
+                    </p>
                   </div>
-                  <button className="bg-white/10 hover:bg-[#F4B400] hover:text-black text-white text-sm font-semibold px-5 py-2.5 rounded-full transition-all hover:scale-105">
-                    Apply Now
-                  </button>
+                </li>
+                <li className="grid grid-cols-[2rem_1fr] gap-3">
+                  <span className="font-mono text-[11px] text-primary">02</span>
+                  <div>
+                    <h2 className="text-[13px] font-medium">See the match</h2>
+                    <p className="mt-1 text-[12px] leading-5 text-muted">
+                      Roles are filtered against what you actually work with, not
+                      a keyword lottery.
+                    </p>
+                  </div>
+                </li>
+                <li className="grid grid-cols-[2rem_1fr] gap-3">
+                  <span className="font-mono text-[11px] text-primary">03</span>
+                  <div>
+                    <h2 className="text-[13px] font-medium">Talk directly</h2>
+                    <p className="mt-1 text-[12px] leading-5 text-muted">
+                      Message the hiring team from your application, and keep the
+                      thread after the role closes.
+                    </p>
+                  </div>
+                </li>
+              </ol>
+
+              <dl className="mt-8 grid grid-cols-3 gap-4 border-t border-border pt-5">
+                <div>
+                  <dt className="eyebrow">Open roles</dt>
+                  <dd className="mt-1 font-serif text-2xl leading-none">
+                    {loading ? "—" : stats.openRoles}
+                  </dd>
                 </div>
-              </motion.div>
-            ))}
+                <div>
+                  <dt className="eyebrow">Companies</dt>
+                  <dd className="mt-1 font-serif text-2xl leading-none">
+                    {loading ? "—" : stats.companies}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="eyebrow">New this week</dt>
+                  <dd className="mt-1 font-serif text-2xl leading-none">
+                    {loading ? "—" : stats.recent}
+                  </dd>
+                </div>
+              </dl>
+            </aside>
           </div>
         </section>
 
-        {/* Stats Grid */}
-        <section className="bg-[#1A1A1A] border border-white/5 rounded-3xl p-10 grid grid-cols-1 sm:grid-cols-3 gap-8 text-center mb-12">
-          <div>
-            <span className="block text-4xl md:text-5xl font-extrabold text-[#F4B400] tracking-tight">
-              12,500+
-            </span>
-            <span className="block text-sm text-gray-400 font-semibold mt-2">
-              Active Technical Roles
-            </span>
+        <section className="border-b border-border">
+          <div className="mx-auto max-w-6xl px-5 py-12 sm:px-6 md:py-16">
+            <div className="grid gap-8 md:grid-cols-3 md:gap-10">
+              {ROLE_PATHS.map((path) => (
+                <div key={path.number} className="border-t border-border pt-5">
+                  <div className="flex items-baseline justify-between">
+                    <span className="font-mono text-[11px] text-primary">
+                      {path.number}
+                    </span>
+                    <ArrowUpRight
+                      className="h-4 w-4 text-muted"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <h2 className="mt-3 font-serif text-2xl leading-tight">
+                    {path.title}
+                  </h2>
+                  <p className="mt-2 text-[13px] leading-6 text-muted">
+                    {path.description}
+                  </p>
+                  <Link
+                    href={path.href}
+                    className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-medium text-primary"
+                  >
+                    {path.cta}
+                    <ArrowRight
+                      className="h-3.5 w-3.5"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </div>
+              ))}
+            </div>
           </div>
-          <div>
-            <span className="block text-4xl md:text-5xl font-extrabold text-amber-500 tracking-tight">
-              920+
-            </span>
-            <span className="block text-sm text-gray-400 font-semibold mt-2">
-              Vetted Hiring Companies
-            </span>
+        </section>
+
+        <section id="roles" className="border-b border-border">
+          <div className="mx-auto max-w-6xl px-5 py-12 sm:px-6 md:py-16">
+            <div className="flex flex-col gap-3 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="eyebrow">Open roles</p>
+                <h2 className="mt-2 font-serif text-3xl leading-tight tracking-[-0.02em] sm:text-4xl">
+                  {submittedQuery
+                    ? `Roles matching “${submittedQuery}”`
+                    : "Recently approved"}
+                </h2>
+              </div>
+              <p className="font-mono text-[11px] text-muted">
+                {loading
+                  ? "Loading…"
+                  : `${filteredJobs.length} of ${stats.openRoles} shown`}
+              </p>
+            </div>
+
+            {error ? (
+              <div className="alert alert-danger mt-6">{error}</div>
+            ) : null}
+
+            {!loading && !error && filteredJobs.length === 0 ? (
+              <div className="border-b border-border py-14 text-center">
+                <p className="font-serif text-2xl">
+                  {submittedQuery
+                    ? "No roles match that search."
+                    : "No approved roles yet."}
+                </p>
+                <p className="mt-2 text-[13px] text-muted">
+                  {submittedQuery
+                    ? "Try a broader term, or clear the search to see everything."
+                    : "New postings appear here after an administrator reviews them."}
+                </p>
+                {submittedQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery("");
+                      setSubmittedQuery("");
+                    }}
+                    className="btn btn-secondary btn-sm mt-5"
+                  >
+                    Clear search
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            {loading ? (
+              <p className="border-b border-border py-12 text-center text-[13px] text-muted">
+                Loading open roles…
+              </p>
+            ) : (
+              <div>
+                {filteredJobs.map((job) => (
+                  <Link
+                    key={job._id}
+                    href="/login"
+                    className="group grid grid-cols-1 gap-3 border-b border-border py-5 transition-colors hover:bg-card-secondary/60 sm:grid-cols-[auto_1fr_auto] sm:items-center sm:gap-5 sm:px-2"
+                  >
+                    <span
+                      className="flex h-10 w-10 items-center justify-center border border-border bg-card font-serif text-base text-foreground"
+                      aria-hidden="true"
+                    >
+                      {job.company?.charAt(0)?.toUpperCase() || "H"}
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="truncate font-serif text-xl leading-snug tracking-[-0.01em] transition-colors group-hover:text-primary">
+                        {job.title}
+                      </h3>
+                      <p className="mt-1 text-[12px] text-muted">
+                        {job.company} · {job.location} · Posted{" "}
+                        {formatDate(job.createdAt)}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between gap-5 sm:justify-end">
+                      <span className="font-mono text-[12px] text-text-secondary">
+                        {formatSalary(job)}
+                      </span>
+                      <ArrowRight
+                        className="h-4 w-4 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+
+            <p className="mt-6 text-[12px] text-muted">
+              Signed in candidates see the full list, including match scores and
+              saved roles.
+            </p>
           </div>
-          <div>
-            <span className="block text-4xl md:text-5xl font-extrabold text-yellow-400 tracking-tight">
-              45,000+
-            </span>
-            <span className="block text-sm text-gray-400 font-semibold mt-2">
-              Candidates Placed
-            </span>
+        </section>
+
+        <section className="border-b border-border">
+          <div className="mx-auto max-w-6xl px-5 py-12 sm:px-6 md:py-16">
+            <div className="grid gap-8 md:grid-cols-[1fr_auto] md:items-end">
+              <div className="max-w-2xl">
+                <p className="eyebrow">For hiring teams</p>
+                <h2 className="mt-3 font-serif text-3xl leading-tight tracking-[-0.02em] sm:text-4xl">
+                  Post a role. Read real applications. Reply like a person.
+                </h2>
+                <p className="mt-3 text-[14px] leading-6 text-muted">
+                  Every posting is reviewed by an administrator before it appears
+                  on the board. No sponsored noise, no expired listings, no
+                  resume black hole.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Link href="/register" className="btn btn-primary">
+                  Create a recruiter account
+                </Link>
+                <Link href="/login" className="btn btn-secondary">
+                  Sign in
+                </Link>
+              </div>
+            </div>
           </div>
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-white/5 bg-[#0D0D0D] text-gray-500 py-12 px-6">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-6">
-          <div className="flex items-center gap-2">
-            <span className="w-6 h-6 rounded bg-[#F4B400] flex items-center justify-center text-black font-extrabold text-sm">
-              H
-            </span>
-            <span className="font-bold text-white text-base">HireWave</span>
-          </div>
-          <p className="text-sm">
-            &copy; {new Date().getFullYear()} HireWave. Designed with premium
-            aesthetics for optimal developer recruitment.
+      <footer className="mx-auto max-w-6xl px-5 py-10 sm:px-6">
+        <div className="flex flex-col gap-6 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <Logo />
+          <p className="max-w-md text-[11px] leading-5 text-muted">
+            A job board for technical people, run with a light touch. Every
+            posting reviewed, every application accounted for.
           </p>
-          <div className="flex gap-6 text-sm">
-            <Link href="/" className="hover:text-white transition-colors">
-              Privacy
-            </Link>
-            <Link href="/" className="hover:text-white transition-colors">
-              Terms
-            </Link>
-            <Link href="/" className="hover:text-white transition-colors">
-              Support
-            </Link>
-          </div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
+            © {new Date().getFullYear()} HireWave
+          </p>
         </div>
       </footer>
     </div>

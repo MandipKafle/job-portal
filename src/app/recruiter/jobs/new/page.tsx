@@ -1,185 +1,265 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { ArrowLeft, PlusCircle } from 'lucide-react';
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { ArrowLeft, Loader2 } from "lucide-react";
+import PageHeader from "@/components/ui/PageHeader";
+import Alert from "@/components/ui/Alert";
 
-export default function NewJobListing() {
-  const router = useRouter();
-  const [title, setTitle] = useState('');
-  const [company, setCompany] = useState('');
-  const [location, setLocation] = useState('');
-  const [description, setDescription] = useState('');
-  const [salaryMin, setSalaryMin] = useState('');
-  const [salaryMax, setSalaryMax] = useState('');
+type Notice = { tone: "success" | "danger"; text: string };
 
+export default function NewJobPage() {
+  const [title, setTitle] = useState("");
+  const [company, setCompany] = useState("");
+  const [location, setLocation] = useState("");
+  const [description, setDescription] = useState("");
+  const [salaryMin, setSalaryMin] = useState("");
+  const [salaryMax, setSalaryMax] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
-  const [successMsg, setSuccessMsg] = useState('');
+  const [notice, setNotice] = useState<Notice | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/users/me");
+        const json = await res.json();
+        if (!mounted) return;
+        if (json?.success) {
+          const companyName =
+            json.data?.recruiterProfile?.companyName || json.data?.companyName;
+          if (companyName) setCompany(companyName);
+        }
+      } catch {
+        // Prefill is optional.
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setNotice(null);
+
+    const min = Number(salaryMin);
+    const max = Number(salaryMax);
+    if (!Number.isFinite(min) || !Number.isFinite(max)) {
+      setNotice({ tone: "danger", text: "Enter valid salary numbers." });
+      return;
+    }
+    if (max < min) {
+      setNotice({
+        tone: "danger",
+        text: "Maximum salary must be greater than or equal to minimum.",
+      });
+      return;
+    }
+
     setIsLoading(true);
-    setErrorMsg('');
-    setSuccessMsg('');
-
     try {
-      const res = await fetch('/api/jobs', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title,
-          company,
-          location,
-          description,
-          salaryMin: Number(salaryMin),
-          salaryMax: Number(salaryMax),
+          title: title.trim(),
+          company: company.trim(),
+          location: location.trim(),
+          description: description.trim(),
+          salaryMin: min,
+          salaryMax: max,
         }),
       });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to create job posting.');
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Could not create the job posting.");
       }
 
-      setSuccessMsg('Job posting created successfully and is awaiting administrator approval!');
-      setTimeout(() => {
-        router.push('/recruiter/jobs');
-      }, 2000);
-    } catch (err: any) {
-      setErrorMsg(err.message || 'An error occurred.');
+      setNotice({
+        tone: "success",
+        text: "Job posting submitted. It will appear on the board after administrator review.",
+      });
+      setTitle("");
+      setLocation("");
+      setDescription("");
+      setSalaryMin("");
+      setSalaryMax("");
+    } catch (err: unknown) {
+      setNotice({
+        tone: "danger",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Could not create the job posting.",
+      });
+    } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="max-w-3xl mx-auto text-white">
-      {/* Back button */}
-      <Link
-        href="/recruiter"
-        className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-white transition-colors mb-6"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Back to Hiring Board
-      </Link>
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Recruiter / New job"
+        title="Post a role."
+        description="Write plainly, include a salary range, and explain what the person will actually do. Every posting is reviewed before it goes live."
+        actions={
+          <Link href="/recruiter/jobs" className="btn btn-secondary btn-sm">
+            <ArrowLeft
+              className="h-3.5 w-3.5"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            Back to jobs
+          </Link>
+        }
+      />
 
-      <div className="bg-[#1A1A1A] border border-white/5 p-8 rounded-3xl shadow-2xl">
-        <h1 className="text-3xl font-bold tracking-tight">Create Job Posting</h1>
-        <p className="text-gray-400 mt-1 mb-8">Publish a new role. All posts require administrator validation before going live.</p>
+      {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
 
-        {errorMsg && (
-          <div className="mb-6 p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-sm font-medium">
-            {errorMsg}
+      <form onSubmit={handleSubmit} className="max-w-3xl space-y-0">
+        <section className="border-b border-border pb-8">
+          <div className="flex items-baseline gap-3">
+            <span className="font-mono text-[10px] text-primary">01</span>
+            <h2 className="font-serif text-xl leading-tight">Role</h2>
           </div>
-        )}
-
-        {successMsg && (
-          <div className="mb-6 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm font-medium">
-            {successMsg}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
-                Job Title
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <label htmlFor="title" className="label">
+                Job title
               </label>
               <input
+                id="title"
                 type="text"
                 required
-                placeholder="e.g. Senior Frontend Engineer"
                 value={title}
-                onChange={e => setTitle(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-white/10 bg-[#111111] text-sm text-white focus:outline-none focus:border-[#F4B400] transition-all placeholder:text-gray-600"
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Senior frontend engineer"
+                className="input"
               />
             </div>
-
             <div>
-              <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
-                Company Name
+              <label htmlFor="company" className="label">
+                Company
               </label>
               <input
+                id="company"
                 type="text"
                 required
-                placeholder="e.g. Acme Corporation"
                 value={company}
-                onChange={e => setCompany(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-white/10 bg-[#111111] text-sm text-white focus:outline-none focus:border-[#F4B400] transition-all placeholder:text-gray-600"
+                onChange={(e) => setCompany(e.target.value)}
+                placeholder="Northwind Labs"
+                className="input"
               />
             </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="md:col-span-1">
-              <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
+            <div>
+              <label htmlFor="location" className="label">
                 Location
               </label>
               <input
+                id="location"
                 type="text"
                 required
-                placeholder="e.g. Remote / San Francisco"
                 value={location}
-                onChange={e => setLocation(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-white/10 bg-[#111111] text-sm text-white focus:outline-none focus:border-[#F4B400] transition-all placeholder:text-gray-600"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
-                Min Annual Salary ($)
-              </label>
-              <input
-                type="number"
-                required
-                min="0"
-                placeholder="e.g. 80000"
-                value={salaryMin}
-                onChange={e => setSalaryMin(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-white/10 bg-[#111111] text-sm text-white focus:outline-none focus:border-[#F4B400] transition-all placeholder:text-gray-600"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
-                Max Annual Salary ($)
-              </label>
-              <input
-                type="number"
-                required
-                min="0"
-                placeholder="e.g. 120000"
-                value={salaryMax}
-                onChange={e => setSalaryMax(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-white/10 bg-[#111111] text-sm text-white focus:outline-none focus:border-[#F4B400] transition-all placeholder:text-gray-600"
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="Remote, New York, or both"
+                className="input"
               />
             </div>
           </div>
+        </section>
 
-          <div>
-            <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
-              Job Description
+        <section className="border-b border-border py-8">
+          <div className="flex items-baseline gap-3">
+            <span className="font-mono text-[10px] text-primary">02</span>
+            <h2 className="font-serif text-xl leading-tight">Compensation</h2>
+          </div>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="salaryMin" className="label">
+                Minimum annual salary (USD)
+              </label>
+              <input
+                id="salaryMin"
+                type="number"
+                required
+                min={0}
+                value={salaryMin}
+                onChange={(e) => setSalaryMin(e.target.value)}
+                placeholder="80000"
+                className="input"
+              />
+            </div>
+            <div>
+              <label htmlFor="salaryMax" className="label">
+                Maximum annual salary (USD)
+              </label>
+              <input
+                id="salaryMax"
+                type="number"
+                required
+                min={0}
+                value={salaryMax}
+                onChange={(e) => setSalaryMax(e.target.value)}
+                placeholder="120000"
+                className="input"
+              />
+            </div>
+          </div>
+          <p className="hint mt-3">
+            Salary ranges help candidates decide quickly. Use annual USD amounts.
+          </p>
+        </section>
+
+        <section className="py-8">
+          <div className="flex items-baseline gap-3">
+            <span className="font-mono text-[10px] text-primary">03</span>
+            <h2 className="font-serif text-xl leading-tight">Description</h2>
+          </div>
+          <div className="mt-5">
+            <label htmlFor="description" className="label">
+              Job description
             </label>
             <textarea
+              id="description"
               required
-              rows={6}
-              placeholder="Describe the job role, responsibilities, requirements, and benefits..."
+              rows={8}
               value={description}
-              onChange={e => setDescription(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-white/10 bg-[#111111] text-sm text-white focus:outline-none focus:border-[#F4B400] transition-all placeholder:text-gray-600 resize-none font-sans"
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="What the role owns, what the team is building, and what a strong candidate has done before."
+              className="textarea"
             />
+            <p className="hint">
+              Avoid buzzwords. Say what the person will do in the first 90 days.
+            </p>
           </div>
+        </section>
 
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6">
+          <p className="text-[11px] leading-5 text-muted">
+            Submissions go to admin review before they appear publicly.
+          </p>
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full gradient-bg text-black font-semibold text-sm py-3 rounded-full hover:brightness-110 shadow-md shadow-amber-500/10 transition-all hover:scale-[1.01] flex items-center justify-center gap-2 mt-4 cursor-pointer disabled:opacity-50"
+            className="btn btn-primary"
           >
-            {isLoading ? 'Creating Posting...' : 'Submit Job for Approval'}
+            {isLoading ? (
+              <>
+                <Loader2
+                  className="h-4 w-4 animate-spin"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                Submitting…
+              </>
+            ) : (
+              "Submit for review"
+            )}
           </button>
-        </form>
-      </div>
+        </div>
+      </form>
     </div>
   );
 }

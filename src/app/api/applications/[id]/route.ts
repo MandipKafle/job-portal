@@ -20,9 +20,9 @@ export async function GET(request: NextRequest, context: RouteContext) {
     const application = await ApplicationService.getApplicationById(id);
 
     // Security check
-    const job = application.jobId as any;
+    const job = application.jobId as { recruiterId?: { toString: () => string } } | null;
     const isOwner = application.candidateId._id.toString() === user.userId;
-    const isRecruiter = job && job.recruiterId.toString() === user.userId;
+    const isRecruiter = job?.recruiterId?.toString() === user.userId;
     const isAdmin = user.role === 'admin';
 
     if (!isAdmin && !isOwner && !isRecruiter) {
@@ -35,7 +35,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
     }
 
     return apiResponse({ data: application });
-  } catch (error: any) {
-    return apiError(error.message || 'Failed to fetch application.', 404);
+  } catch (error: unknown) {
+    return apiError((error instanceof Error ? error.message : String(error)) || 'Failed to fetch application.', 404);
   }
 }

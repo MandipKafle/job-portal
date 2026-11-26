@@ -14,8 +14,8 @@ export async function GET(request: NextRequest) {
     if (!user) return apiError("User not found.", 404);
 
     return apiResponse({ data: user });
-  } catch (err: any) {
-    return apiError(err.message || "Failed to fetch user.", 500);
+  } catch (err: unknown) {
+    return apiError((err instanceof Error ? err.message : String(err)) || "Failed to fetch user.", 500);
   }
 }
 
@@ -28,7 +28,7 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json();
     const { resumeUrl, name, bio, skills, interests } = body;
 
-    const update: any = {};
+    const update: Record<string, unknown> = {};
     if (resumeUrl !== undefined)
       update["candidateProfile.resumeUrl"] = resumeUrl;
     if (name !== undefined) update["name"] = name;
@@ -61,7 +61,7 @@ export async function PATCH(request: NextRequest) {
     if (!user) return apiError("User not found.", 404);
 
     return apiResponse({ data: user });
-  } catch (err: any) {
-    return apiError(err.message || "Failed to update profile.", 500);
+  } catch (err: unknown) {
+    return apiError((err instanceof Error ? err.message : String(err)) || "Failed to update profile.", 500);
   }
 }

@@ -1,168 +1,243 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { Search, PlusCircle, Trash2, MapPin, DollarSign } from 'lucide-react';
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { Briefcase, PlusCircle, Search, Trash2 } from "lucide-react";
+import PageHeader from "@/components/ui/PageHeader";
+import StatusBadge from "@/components/ui/StatusBadge";
+import Alert from "@/components/ui/Alert";
+import EmptyState from "@/components/ui/EmptyState";
+import { formatDate, formatSalary } from "@/lib/format";
 
-export default function ManageJobs() {
-  const [jobs, setJobs] = useState<any[]>([]);
+type Job = {
+  _id: string;
+  title: string;
+  company?: string;
+  location?: string;
+  salaryMin?: number;
+  salaryMax?: number;
+  status?: string;
+  createdAt?: string;
+};
+
+type Notice = { tone: "success" | "danger"; text: string };
+
+export default function ManageJobsPage() {
+  const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'approved' | 'pending' | 'rejected'>('all');
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [actionLoading, setActionLoading] = useState<string | null>(null);
-
-  const fetchJobs = async () => {
-    try {
-      const res = await fetch('/api/jobs?own=true');
-      const data = await res.json();
-      if (res.ok) {
-        setJobs(data.data);
-      }
-    } catch (err) {
-      console.error('Error fetching jobs:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [notice, setNotice] = useState<Notice | null>(null);
 
   useEffect(() => {
-    fetchJobs();
+    let mounted = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/jobs?own=true");
+        const json = await res.json();
+        if (!mounted) return;
+        if (!res.ok || !json?.success) {
+          throw new Error(json?.error || "Could not load job postings.");
+        }
+        setJobs(Array.isArray(json.data) ? json.data : []);
+      } catch (err: unknown) {
+        if (mounted) {
+          setNotice({
+            tone: "danger",
+            text:
+              err instanceof Error
+                ? err.message
+                : "Could not load job postings.",
+          });
+        }
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
   }, []);
 
+  const filtered = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return jobs.filter((job) => {
+      const haystack = [job.title, job.company, job.location]
+        .join(" ")
+        .toLowerCase();
+      const matchesSearch = !query || haystack.includes(query);
+      const matchesStatus =
+        statusFilter === "all" || job.status === statusFilter;
+      return matchesSearch && matchesStatus;
+    });
+  }, [jobs, searchQuery, statusFilter]);
+
   const handleDelete = async (jobId: string) => {
-    if (!confirm('Are you sure you want to permanently delete this job posting?')) return;
+    if (
+      !window.confirm(
+        "Delete this job posting? This action cannot be undone.",
+      )
+    ) {
+      return;
+    }
+
     setActionLoading(jobId);
+    setNotice(null);
     try {
-      const res = await fetch(`/api/jobs/${jobId}`, {
-        method: 'DELETE',
-      });
-      if (res.ok) {
-        setJobs(prev => prev.filter(j => j._id !== jobId));
+      const res = await fetch(`/api/jobs/${jobId}`, { method: "DELETE" });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Could not delete the job posting.");
       }
-    } catch (err) {
-      console.error('Error deleting job:', err);
+      setJobs((prev) => prev.filter((job) => job._id !== jobId));
+      setNotice({ tone: "success", text: "Job posting deleted." });
+    } catch (err: unknown) {
+      setNotice({
+        tone: "danger",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Could not delete the job posting.",
+      });
     } finally {
       setActionLoading(null);
     }
   };
 
-  const filteredJobs = jobs.filter(job => {
-    const matchesSearch =
-      job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      job.company.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      job.location.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesStatus = statusFilter === 'all' || job.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
-
   return (
-    <div className="flex flex-col gap-6 max-w-7xl mx-auto text-white">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Manage Jobs</h1>
-          <p className="text-gray-400 mt-1">Audit status, view applications, and manage all your active and pending job listings.</p>
-        </div>
-        <Link 
-          href="/recruiter/jobs/new"
-          className="gradient-bg text-black font-semibold text-sm px-5 py-2.5 rounded-full hover:brightness-110 shadow-md shadow-amber-500/10 transition-all hover:scale-105 flex items-center gap-2"
-        >
-          <PlusCircle className="w-4 h-4" />
-          Create Job Post
-        </Link>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Recruiter / Jobs"
+        title="Job postings."
+        description={
+          loading
+            ? "Loading your postings."
+            : `${jobs.length} ${jobs.length === 1 ? "posting" : "postings"}, across draft, review, and live states.`
+        }
+        actions={
+          <Link href="/recruiter/jobs/new" className="btn btn-primary btn-sm">
+            <PlusCircle
+              className="h-3.5 w-3.5"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            New job
+          </Link>
+        }
+      />
 
-      {/* Search and Filters */}
-      <div className="flex flex-col md:flex-row gap-4 justify-between items-center bg-[#1A1A1A] p-4 rounded-2xl border border-white/5">
-        <div className="flex items-center gap-2 bg-[#111111] px-3.5 py-2 rounded-xl border border-white/10 w-full md:w-80">
-          <Search className="w-4 h-4 text-gray-500" />
+      {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
+
+      <div className="flex flex-col gap-3 border-b border-border pb-5 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <label htmlFor="job-search" className="sr-only">
+            Search postings
+          </label>
           <input
-            type="text"
-            placeholder="Search by title, location..."
+            id="job-search"
+            type="search"
             value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            className="bg-transparent border-0 outline-none text-sm text-white placeholder-gray-500 w-full"
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Title, company, or location"
+            className="input pl-9"
           />
         </div>
-
-        <div className="flex gap-1 bg-[#111111] p-1 rounded-xl w-full md:w-auto overflow-x-auto">
-          {(['all', 'approved', 'pending', 'rejected'] as const).map(status => (
-            <button
-              key={status}
-              onClick={() => setStatusFilter(status)}
-              className={`px-4 py-1.5 text-xs font-semibold rounded-lg capitalize cursor-pointer transition-all ${
-                statusFilter === status ? 'bg-emerald-600 text-white' : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              {status}
-            </button>
-          ))}
+        <div>
+          <label htmlFor="job-status" className="sr-only">
+            Filter by status
+          </label>
+          <select
+            id="job-status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="select sm:w-48"
+          >
+            <option value="all">All statuses</option>
+            <option value="approved">Approved</option>
+            <option value="pending">Pending</option>
+            <option value="rejected">Rejected</option>
+          </select>
         </div>
       </div>
 
-      {/* Jobs table list */}
-      <div className="bg-[#1A1A1A] border border-white/5 rounded-3xl overflow-hidden">
-        {loading ? (
-          <div className="py-20 text-center text-sm text-gray-400">Loading your job postings...</div>
-        ) : filteredJobs.length === 0 ? (
-          <div className="py-20 text-center text-sm text-gray-400">No job postings found matching parameters.</div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm border-collapse">
-              <thead>
-                <tr className="border-b border-white/5 text-gray-500 font-semibold bg-[#1F1F1F]/40">
-                  <th className="p-4 pl-6">Job Listing</th>
-                  <th className="p-4">Location</th>
-                  <th className="p-4">Compensation</th>
-                  <th className="p-4">Status</th>
-                  <th className="p-4 pr-6 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {filteredJobs.map(job => (
-                  <tr key={job._id} className="hover:bg-white/5 transition-colors">
-                    <td className="p-4 pl-6">
-                      <div>
-                        <span className="block font-semibold text-white">{job.title}</span>
-                        <span className="block text-xs text-gray-500">{job.company}</span>
-                      </div>
-                    </td>
-                    <td className="p-4 text-gray-300">
-                      <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5 text-gray-500" /> {job.location}</span>
-                    </td>
-                    <td className="p-4 text-gray-300">
-                      <span className="flex items-center gap-0.5">
-                        <DollarSign className="w-3.5 h-3.5 text-gray-500" /> 
-                        ${(job.salaryMin / 1000).toFixed(0)}k - ${(job.salaryMax / 1000).toFixed(0)}k
-                      </span>
-                    </td>
-                    <td className="p-4">
-                      <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                        job.status === 'approved'
-                          ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                          : job.status === 'pending'
-                          ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20 animate-pulse'
-                          : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                      }`}>
-                        {job.status}
-                      </span>
-                    </td>
-                    <td className="p-4 pr-6 text-right">
+      {loading ? (
+        <p className="border-y border-border py-12 text-center text-[13px] text-muted">
+          Loading job postings…
+        </p>
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          icon={Briefcase}
+          title={jobs.length === 0 ? "No postings yet." : "No postings found."}
+          description={
+            jobs.length === 0
+              ? "Create a role to start receiving applications."
+              : "Try adjusting your search or status filter."
+          }
+          action={
+            jobs.length === 0 ? (
+              <Link href="/recruiter/jobs/new" className="btn btn-primary btn-sm">
+                Post your first role
+              </Link>
+            ) : undefined
+          }
+        />
+      ) : (
+        <div className="panel overflow-x-auto">
+          <table className="table min-w-[720px]">
+            <thead>
+              <tr>
+                <th>Role</th>
+                <th>Salary</th>
+                <th>Status</th>
+                <th>Posted</th>
+                <th className="text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((job) => (
+                <tr key={job._id}>
+                  <td>
+                    <span className="block font-medium text-foreground">
+                      {job.title}
+                    </span>
+                    <span className="mt-0.5 block text-[11px] text-muted">
+                      {job.company || "Company"} · {job.location || "Location"}
+                    </span>
+                  </td>
+                  <td className="num">{formatSalary(job)}</td>
+                  <td>
+                    <StatusBadge status={job.status} />
+                  </td>
+                  <td className="num">{formatDate(job.createdAt)}</td>
+                  <td>
+                    <div className="flex justify-end">
                       <button
+                        type="button"
                         disabled={actionLoading === job._id}
                         onClick={() => handleDelete(job._id)}
-                        className="py-1.5 px-3 rounded-lg text-xs font-bold border border-rose-500/30 text-rose-400 hover:bg-rose-500/10 transition-all cursor-pointer inline-flex items-center gap-1 disabled:opacity-50"
+                        className="btn btn-danger btn-sm"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        {actionLoading === job._id ? 'Deleting...' : 'Delete'}
+                        <Trash2
+                          className="h-3.5 w-3.5"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        {actionLoading === job._id ? "Deleting…" : "Delete"}
                       </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

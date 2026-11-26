@@ -1,164 +1,239 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Activity, Database, FileText, ShieldAlert, Users } from "lucide-react";
+import PageHeader from "@/components/ui/PageHeader";
+import StatStrip from "@/components/ui/StatStrip";
+import Alert from "@/components/ui/Alert";
+
+type Stats = {
+  totalUsers: number;
+  activeJobs: number;
+  pendingJobs: number;
+  totalJobs: number;
+  totalApplications: number;
+};
+
+type Telemetry = {
+  dbStatus: string;
+  poolSize: string;
+};
 
 export default function AdminDashboard() {
-  const [stats, setStats] = useState<any>(null);
-  const [telemetry, setTelemetry] = useState<any>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [telemetry, setTelemetry] = useState<Telemetry | null>(null);
   const [loading, setLoading] = useState(true);
-  const [diagnosticsMsg, setDiagnosticsMsg] = useState<string>('');
-  const [diagnosticsLoading, setDiagnosticsLoading] = useState<string | null>(null);
-
-  const fetchStats = async () => {
-    try {
-      const res = await fetch('/api/admin/stats');
-      const data = await res.json();
-      if (res.ok) {
-        setStats(data.data.stats);
-        setTelemetry(data.data.telemetry);
-      }
-    } catch (err) {
-      console.error('Error fetching stats:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [error, setError] = useState("");
+  const [diagnosticsMsg, setDiagnosticsMsg] = useState(
+    "Awaiting diagnostic request.",
+  );
+  const [diagnosticsLoading, setDiagnosticsLoading] = useState<string | null>(
+    null,
+  );
 
   useEffect(() => {
-    fetchStats();
+    let mounted = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/admin/stats");
+        const json = await res.json();
+        if (!mounted) return;
+        if (!res.ok || !json?.success) {
+          throw new Error(json?.error || "Could not load admin stats.");
+        }
+        setStats(json.data?.stats || null);
+        setTelemetry(json.data?.telemetry || null);
+      } catch (err: unknown) {
+        if (mounted) {
+          setError(
+            err instanceof Error ? err.message : "Could not load admin stats.",
+          );
+        }
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
   }, []);
 
-  const runDiagnostic = async (action: string, btnLabel: string) => {
+  const runDiagnostic = async (action: "health" | "audit", label: string) => {
     setDiagnosticsLoading(action);
-    setDiagnosticsMsg('');
     try {
-      const res = await fetch('/api/admin/diagnostics', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/admin/diagnostics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action }),
       });
-      const data = await res.json();
-      if (res.ok) {
-        setDiagnosticsMsg(`[${btnLabel}]: ${data.message || 'Success'}`);
-      } else {
-        setDiagnosticsMsg(`[${btnLabel}] Error: ${data.error || 'Execution failed'}`);
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Diagnostic failed.");
       }
-    } catch (err: any) {
-      setDiagnosticsMsg(`[${btnLabel}] Error: ${err.message || 'Network error'}`);
+      setDiagnosticsMsg(`[${label}] ${json.message || "Success"}`);
+    } catch (err: unknown) {
+      setDiagnosticsMsg(
+        `[${label}] Error: ${err instanceof Error ? err.message : "Diagnostic failed."}`,
+      );
     } finally {
       setDiagnosticsLoading(null);
     }
   };
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    show: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.08
-      }
-    }
-  };
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: 15 },
-    show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 260, damping: 25 } }
-  } as any;
-
-  const displayStats = [
-    { title: 'Total Registered Users', value: loading ? '...' : stats?.totalUsers ?? '0', change: 'User database live count', trend: 'up' },
-    { title: 'Active Job Postings', value: loading ? '...' : stats?.activeJobs ?? '0', change: `${stats?.pendingJobs ?? '0'} pending review`, trend: stats?.pendingJobs > 0 ? 'neutral' : 'up' },
-    { title: 'Job Applications', value: loading ? '...' : stats?.totalApplications ?? '0', change: 'Candidate application tracking', trend: 'up' },
-    { title: 'DB Connection State', value: loading ? '...' : telemetry?.dbStatus ?? 'Checking...', change: 'Mongoose Connected', trend: telemetry?.dbStatus === 'Connected' ? 'up' : 'neutral' },
-  ];
-
   return (
-    <div className="flex flex-col gap-8 max-w-7xl mx-auto text-white">
-      {/* Page Header */}
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight text-white">Overview Dashboard</h1>
-        <p className="text-gray-400 mt-1">Real-time telemetry, operational statistics, and system event audits.</p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Admin / Overview"
+        title="The board, at a glance."
+        description="Live counts, system status, and the moderation queues that keep the board honest."
+      />
 
-      {/* Stats Grid */}
-      <motion.div 
-        variants={containerVariants}
-        initial="hidden"
-        animate="show"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
-      >
-        {displayStats.map((s, idx) => (
-          <motion.div
-            key={idx}
-            variants={itemVariants}
-            whileHover={{ scale: 1.03, y: -2 }}
-            className="bg-[#1A1A1A] p-6 rounded-3xl border border-white/5 shadow-md flex flex-col justify-between"
-          >
-            <div>
-              <span className="block text-xs font-bold text-gray-500 uppercase tracking-wider">{s.title}</span>
-              <span className="block text-3xl font-bold text-white mt-2">{s.value}</span>
-            </div>
-            <div className="flex items-center gap-2 mt-4 text-xs font-semibold text-gray-400">
-              <span className={`w-2 h-2 rounded-full ${s.trend === 'up' ? 'bg-emerald-500' : 'bg-[#F4B400]'}`} />
-              {s.change}
-            </div>
-          </motion.div>
-        ))}
-      </motion.div>
+      {error ? <Alert tone="danger">{error}</Alert> : null}
 
-      {/* Diagnostics and logs panel */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-[#1A1A1A] p-6 rounded-3xl border border-white/5 flex flex-col justify-between">
-          <div>
-            <h3 className="font-bold text-lg mb-4 text-white">System Diagnostics Output</h3>
-            <p className="text-sm text-gray-400">Click any diagnostic utility on the right to audit live system health.</p>
-          </div>
-          <div className="mt-6 p-4 rounded-2xl bg-[#111111] border border-white/5 min-h-36 flex flex-col justify-between">
-            <span className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Terminal Console Output</span>
-            <div className="flex-1 font-mono text-xs text-emerald-400 whitespace-pre-wrap leading-relaxed">
-              {diagnosticsMsg || 'Awaiting diagnostic execution request...'}
+      <StatStrip
+        items={[
+          { label: "Users", value: loading ? "—" : (stats?.totalUsers ?? 0) },
+          {
+            label: "Approved jobs",
+            value: loading ? "—" : (stats?.activeJobs ?? 0),
+          },
+          {
+            label: "Pending review",
+            value: loading ? "—" : (stats?.pendingJobs ?? 0),
+          },
+          {
+            label: "Applications",
+            value: loading ? "—" : (stats?.totalApplications ?? 0),
+          },
+        ]}
+      />
+
+      <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
+        <section className="space-y-6">
+          <div className="panel">
+            <div className="panel-header">
+              <h2 className="text-[13px] font-medium">Diagnostics</h2>
+              <span className="font-mono text-[10px] text-muted">
+                Real checks only
+              </span>
+            </div>
+            <div className="panel-body space-y-4">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={diagnosticsLoading !== null}
+                  onClick={() => runDiagnostic("health", "Cluster health")}
+                  className="btn btn-secondary btn-sm"
+                >
+                  <Activity
+                    className="h-3.5 w-3.5"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  {diagnosticsLoading === "health"
+                    ? "Checking…"
+                    : "Check cluster health"}
+                </button>
+                <button
+                  type="button"
+                  disabled={diagnosticsLoading !== null}
+                  onClick={() => runDiagnostic("audit", "Stale jobs audit")}
+                  className="btn btn-secondary btn-sm"
+                >
+                  <ShieldAlert
+                    className="h-3.5 w-3.5"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  {diagnosticsLoading === "audit"
+                    ? "Auditing…"
+                    : "Audit stale jobs"}
+                </button>
+              </div>
+
+              <div
+                className="min-h-32 rounded-[6px] border border-contrast-border bg-contrast p-4 font-mono text-[11px] leading-6 text-contrast-foreground"
+                aria-live="polite"
+              >
+                {diagnosticsMsg}
+              </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <div className="bg-[#1A1A1A] p-6 rounded-3xl border border-white/5 flex flex-col gap-4">
-          <h3 className="font-bold text-lg text-white">Quick Admin Diagnostics</h3>
-          <p className="text-xs text-gray-400 leading-relaxed">
-            Run instant cluster diagnostics, verify database connection availability, or audit active candidate/recruiter session allocations.
-          </p>
-          <div className="flex flex-col gap-2 mt-2">
-            <button 
-              disabled={diagnosticsLoading !== null}
-              onClick={() => runDiagnostic('health', 'Cluster Health')}
-              className="w-full py-2.5 px-4 rounded-xl text-sm font-semibold border border-emerald-500/30 hover:border-emerald-500 text-emerald-400 bg-emerald-500/10 transition-all text-left flex items-center justify-between cursor-pointer disabled:opacity-50"
-            >
-              <span>Mongoose Cluster Health</span>
-              <span className={`w-2.5 h-2.5 rounded-full bg-emerald-500 ${diagnosticsLoading === 'health' ? 'animate-ping' : 'animate-pulse'}`} />
-            </button>
-            <button 
-              disabled={diagnosticsLoading !== null}
-              onClick={() => runDiagnostic('audit', 'Audit Stale Jobs')}
-              className="w-full py-2.5 px-4 rounded-xl text-sm font-semibold border border-white/5 hover:border-white/20 text-white transition-all text-left cursor-pointer disabled:opacity-50"
-            >
-              {diagnosticsLoading === 'audit' ? 'Auditing...' : 'Audit Stale Job Listings'}
-            </button>
-            <button 
-              disabled={diagnosticsLoading !== null}
-              onClick={() => runDiagnostic('purge', 'Purge Sessions')}
-              className="w-full py-2.5 px-4 rounded-xl text-sm font-semibold border border-white/5 hover:border-white/20 text-white transition-all text-left cursor-pointer disabled:opacity-50"
-            >
-              {diagnosticsLoading === 'purge' ? 'Purging...' : 'Purge Expired Cookies'}
-            </button>
-            <button 
-              disabled={diagnosticsLoading !== null}
-              onClick={() => runDiagnostic('reset', 'Cache Reset')}
-              className="w-full py-2.5 px-4 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white transition-all text-center mt-2 cursor-pointer disabled:opacity-50"
-            >
-              {diagnosticsLoading === 'reset' ? 'Resetting Cache...' : 'Hard Reset Database Cache'}
-            </button>
+        <aside className="space-y-6">
+          <div className="panel">
+            <div className="panel-header">
+              <h2 className="text-[13px] font-medium">System</h2>
+            </div>
+            <div className="divide-y divide-border px-4">
+              <div className="flex items-center justify-between py-3">
+                <span className="flex items-center gap-2 text-[12px] text-muted">
+                  <Database
+                    className="h-3.5 w-3.5"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  Database
+                </span>
+                <span className="font-mono text-[11px] text-foreground">
+                  {loading ? "—" : telemetry?.dbStatus || "Unknown"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-3">
+                <span className="text-[12px] text-muted">Pool</span>
+                <span className="font-mono text-[11px] text-foreground">
+                  {loading ? "—" : telemetry?.poolSize || "Unknown"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-3">
+                <span className="text-[12px] text-muted">Total jobs</span>
+                <span className="font-mono text-[11px] text-foreground">
+                  {loading ? "—" : (stats?.totalJobs ?? 0)}
+                </span>
+              </div>
+            </div>
           </div>
-        </div>
+
+          <div className="panel">
+            <div className="panel-header">
+              <h2 className="text-[13px] font-medium">Queues</h2>
+            </div>
+            <div className="divide-y divide-border">
+              <Link
+                href="/admin/users"
+                className="flex items-center justify-between px-4 py-3 text-[12px] text-muted transition-colors hover:bg-card-secondary hover:text-foreground"
+              >
+                <span className="flex items-center gap-2">
+                  <Users className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  Users
+                </span>
+                <span className="font-mono text-[10px]">{stats?.totalUsers ?? "—"}</span>
+              </Link>
+              <Link
+                href="/admin/jobs"
+                className="flex items-center justify-between px-4 py-3 text-[12px] text-muted transition-colors hover:bg-card-secondary hover:text-foreground"
+              >
+                <span className="flex items-center gap-2">
+                  <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  Job moderation
+                </span>
+                <span className="font-mono text-[10px]">{stats?.pendingJobs ?? "—"}</span>
+              </Link>
+              <Link
+                href="/admin/applications"
+                className="flex items-center justify-between px-4 py-3 text-[12px] text-muted transition-colors hover:bg-card-secondary hover:text-foreground"
+              >
+                <span className="flex items-center gap-2">
+                  <FileText className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  Applications
+                </span>
+                <span className="font-mono text-[10px]">{stats?.totalApplications ?? "—"}</span>
+              </Link>
+            </div>
+          </div>
+        </aside>
       </div>
     </div>
   );

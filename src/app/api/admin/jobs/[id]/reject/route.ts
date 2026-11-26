@@ -17,7 +17,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       message: 'Job posting rejected successfully.',
       data: job,
     });
-  } catch (error: any) {
-    return apiError(error.message || 'Failed to reject job.', 400);
+  } catch (error: unknown) {
+    return apiError((error instanceof Error ? error.message : String(error)) || 'Failed to reject job.', 400);
   }
 }

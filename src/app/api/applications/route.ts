@@ -12,17 +12,16 @@ export async function GET(request: NextRequest) {
       return apiError('Unauthorized credentials.', 401);
     }
 
-    let query: any = {};
+    let query: Record<string, unknown> = {};
 
     if (user.role === 'candidate') {
       // Candidate sees their own applications
       query = { candidateId: user.userId };
     } else if (user.role === 'recruiter') {
       // Recruiter sees applications that are forwarded to them
-      const jobs = await dbConnect().then(() =>
-        require('@/models/Job').default.find({ recruiterId: user.userId }).select('_id')
-      );
-      const jobIds = jobs.map((j: any) => j._id);
+      const { default: Job } = await import('@/models/Job');
+      const jobs = await Job.find({ recruiterId: user.userId }).select('_id');
+      const jobIds = jobs.map((j: { _id: unknown }) => j._id);
       query = {
         jobId: { $in: jobIds },
         status: { $in: ['forwarded', 'accepted', 'rejected'] }, // Cannot view prior admin stages
@@ -34,8 +33,8 @@ export async function GET(request: NextRequest) {
 
     const applications = await ApplicationService.getApplications(query);
     return apiResponse({ data: applications });
-  } catch (error: any) {
-    return apiError(error.message || 'Failed to fetch applications.', 500);
+  } catch (error: unknown) {
+    return apiError((error instanceof Error ? error.message : String(error)) || 'Failed to fetch applications.', 500);
   }
 }
 
@@ -55,10 +54,10 @@ export async function POST(request: NextRequest) {
       data: application,
       status: 201,
     });
-  } catch (error: any) {
-    if (error.name === 'ZodError') {
-      return apiError('Validation failed.', 400, error.errors);
+  } catch (error: unknown) {
+    if (error instanceof Error && error.name === "ZodError") {
+      return apiError('Validation failed.', 400, (error as { errors?: unknown }).errors);
     }
-    return apiError(error.message || 'Failed to submit application.', 400);
+    return apiError((error instanceof Error ? error.message : String(error)) || 'Failed to submit application.', 400);
   }
 }

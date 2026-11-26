@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
     await dbConnect();
     const user = getAuthenticatedUser(request);
 
-    let query: any = { status: 'approved' }; // Default is only approved jobs
+    let query: Record<string, unknown> = { status: 'approved' }; // Default is only approved jobs
 
     if (user) {
       if (user.role === 'admin') {
@@ -32,8 +32,8 @@ export async function GET(request: NextRequest) {
 
     const jobs = await JobService.getJobs(query);
     return apiResponse({ data: jobs });
-  } catch (error: any) {
-    return apiError(error.message || 'Failed to fetch jobs.', 500);
+  } catch (error: unknown) {
+    return apiError((error instanceof Error ? error.message : String(error)) || 'Failed to fetch jobs.', 500);
   }
 }
 
@@ -53,10 +53,10 @@ export async function POST(request: NextRequest) {
       data: job,
       status: 201,
     });
-  } catch (error: any) {
-    if (error.name === 'ZodError') {
-      return apiError('Validation failed.', 400, error.errors);
+  } catch (error: unknown) {
+    if ((error instanceof Error && error.name === "ZodError")) {
+      return apiError('Validation failed.', 400, (error as { errors?: unknown }).errors);
     }
-    return apiError(error.message || 'Failed to create job.', 400);
+    return apiError((error instanceof Error ? error.message : String(error)) || 'Failed to create job.', 400);
   }
 }

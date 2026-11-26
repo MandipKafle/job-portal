@@ -23,8 +23,8 @@ export async function GET(request: NextRequest, context: RouteContext) {
     }
 
     return apiResponse({ data: job });
-  } catch (error: any) {
-    return apiError(error.message || 'Failed to fetch job.', 404);
+  } catch (error: unknown) {
+    return apiError((error instanceof Error ? error.message : String(error)) || 'Failed to fetch job.', 404);
   }
 }
 
@@ -44,11 +44,11 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       message: 'Job posting updated successfully and is awaiting review.',
       data: updatedJob,
     });
-  } catch (error: any) {
-    if (error.name === 'ZodError') {
-      return apiError('Validation failed.', 400, error.errors);
+  } catch (error: unknown) {
+    if ((error instanceof Error && error.name === "ZodError")) {
+      return apiError('Validation failed.', 400, (error as { errors?: unknown }).errors);
     }
-    return apiError(error.message || 'Failed to update job.', 400);
+    return apiError((error instanceof Error ? error.message : String(error)) || 'Failed to update job.', 400);
   }
 }
 
@@ -64,7 +64,7 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     await JobService.deleteJob(id, user.userId);
 
     return apiResponse({ message: 'Job posting deleted successfully.' });
-  } catch (error: any) {
-    return apiError(error.message || 'Failed to delete job.', 400);
+  } catch (error: unknown) {
+    return apiError((error instanceof Error ? error.message : String(error)) || 'Failed to delete job.', 400);
   }
 }

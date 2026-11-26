@@ -1,83 +1,86 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
-import {
-  Search,
-  CheckCircle,
-  XCircle,
-  Clock,
-  MapPin,
-  DollarSign,
-} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Search } from "lucide-react";
+import PageHeader from "@/components/ui/PageHeader";
+import StatusBadge from "@/components/ui/StatusBadge";
+import Alert from "@/components/ui/Alert";
+import EmptyState from "@/components/ui/EmptyState";
+import { formatDate, formatSalary } from "@/lib/format";
 
-export default function JobModeration() {
-  const [jobs, setJobs] = useState<any[]>([]);
+type Job = {
+  _id: string;
+  title: string;
+  company?: string;
+  location?: string;
+  description?: string;
+  salaryMin?: number;
+  salaryMax?: number;
+  status?: string;
+  createdAt?: string;
+};
+
+type Notice = { tone: "success" | "danger"; text: string };
+
+export default function AdminJobsPage() {
+  const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<
-    "all" | "pending" | "approved" | "rejected"
-  >("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [actionLoading, setActionLoading] = useState<string | null>(null);
-
-  const fetchJobs = async () => {
-    try {
-      const res = await fetch("/api/jobs");
-      const data = await res.json();
-      if (res.ok) {
-        setJobs(data.data);
-      }
-    } catch (err) {
-      console.error("Error fetching jobs:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [notice, setNotice] = useState<Notice | null>(null);
 
   useEffect(() => {
-    fetchJobs();
+    let mounted = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/jobs");
+        const json = await res.json();
+        if (!mounted) return;
+        if (!res.ok || !json?.success) {
+          throw new Error(json?.error || "Could not load jobs.");
+        }
+        setJobs(Array.isArray(json.data) ? json.data : []);
+      } catch (err: unknown) {
+        if (mounted) {
+          setNotice({
+            tone: "danger",
+            text: err instanceof Error ? err.message : "Could not load jobs.",
+          });
+        }
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
   }, []);
+
+  const filtered = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    const base = jobs.filter((job) => {
+      const haystack = [job.title, job.company, job.location]
+        .join(" ")
+        .toLowerCase();
+      const matchesSearch = !query || haystack.includes(query);
+      const matchesStatus =
+        statusFilter === "all" || job.status === statusFilter;
+      return matchesSearch && matchesStatus;
+    });
+
+    const rank = (status?: string) =>
+      status === "pending" ? 0 : status === "rejected" ? 1 : 2;
+    return base.sort((a, b) => rank(a.status) - rank(b.status));
+  }, [jobs, searchQuery, statusFilter]);
+
+  const selectedIds = Object.entries(selected)
+    .filter(([, value]) => value)
+    .map(([id]) => id);
 
   const toggleSelect = (jobId: string) => {
     setSelected((prev) => ({ ...prev, [jobId]: !prev[jobId] }));
-  };
-
-  const bulkAction = async (action: "approve" | "reject") => {
-    const ids = Object.entries(selected)
-      .filter(([, v]) => v)
-      .map(([k]) => k);
-    if (ids.length === 0) return alert("No jobs selected");
-    if (!confirm(`Are you sure you want to ${action} ${ids.length} job(s)?`))
-      return;
-    try {
-      const res = await fetch("/api/admin/jobs/bulk", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, ids }),
-      });
-      const json = await res.json();
-      if (res.ok) {
-        setJobs((prev) =>
-          prev.map((j) =>
-            ids.includes(j._id)
-              ? { ...j, status: action === "approve" ? "approved" : "rejected" }
-              : j,
-          ),
-        );
-        const next: Record<string, boolean> = { ...selected };
-        ids.forEach((id) => {
-          next[id] = false;
-        });
-        setSelected(next);
-      } else {
-        console.error("Bulk action failed", json);
-        alert(json?.error || "Bulk action failed");
-      }
-    } catch (e) {
-      console.error("Bulk action error", e);
-      alert("Bulk action failed due to network error");
-    }
   };
 
   const handleModeration = async (
@@ -85,186 +88,245 @@ export default function JobModeration() {
     action: "approve" | "reject",
   ) => {
     setActionLoading(`${jobId}-${action}`);
+    setNotice(null);
     try {
       const res = await fetch(`/api/admin/jobs/${jobId}/${action}`, {
         method: "PATCH",
       });
-      if (res.ok) {
-        setJobs((prev) =>
-          prev.map((j) =>
-            j._id === jobId
-              ? { ...j, status: action === "approve" ? "approved" : "rejected" }
-              : j,
-          ),
-        );
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || `Could not ${action} job.`);
       }
-    } catch (err) {
-      console.error(`Error performing ${action}:`, err);
+      setJobs((prev) =>
+        prev.map((job) =>
+          job._id === jobId
+            ? { ...job, status: action === "approve" ? "approved" : "rejected" }
+            : job,
+        ),
+      );
+      setNotice({
+        tone: "success",
+        text: action === "approve" ? "Job approved." : "Job rejected.",
+      });
+    } catch (err: unknown) {
+      setNotice({
+        tone: "danger",
+        text: err instanceof Error ? err.message : `Could not ${action} job.`,
+      });
     } finally {
       setActionLoading(null);
     }
   };
 
-  const filteredJobs = jobs.filter((job) => {
-    const matchesSearch =
-      job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      job.company.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      job.location.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesStatus = statusFilter === "all" || job.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
+  const bulkAction = async (action: "approve" | "reject") => {
+    if (selectedIds.length === 0) return;
+    if (
+      !window.confirm(
+        `${action === "approve" ? "Approve" : "Reject"} ${selectedIds.length} selected job(s)?`,
+      )
+    ) {
+      return;
+    }
+
+    setActionLoading(`bulk-${action}`);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin/jobs/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, ids: selectedIds }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Bulk action failed.");
+      }
+      setJobs((prev) =>
+        prev.map((job) =>
+          selectedIds.includes(job._id)
+            ? { ...job, status: action === "approve" ? "approved" : "rejected" }
+            : job,
+        ),
+      );
+      setSelected({});
+      setNotice({
+        tone: "success",
+        text: `Bulk ${action} completed for ${selectedIds.length} job(s).`,
+      });
+    } catch (err: unknown) {
+      setNotice({
+        tone: "danger",
+        text: err instanceof Error ? err.message : "Bulk action failed.",
+      });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const pendingCount = jobs.filter((job) => job.status === "pending").length;
 
   return (
-    <div className="flex flex-col gap-6 max-w-7xl mx-auto text-white">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Job Moderation</h1>
-        <p className="text-gray-400 mt-1">
-          Review new recruiter job posts, approve to publish live, or reject
-          compliance violations.
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Admin / Jobs"
+        title="Job moderation."
+        description={
+          loading
+            ? "Loading postings."
+            : `${pendingCount} pending review. Approve to publish, reject to keep off the board.`
+        }
+      />
 
-      <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-2 mb-3 md:mb-0">
-          <button
-            onClick={() => bulkAction("approve")}
-            className="px-3 py-1.5 bg-emerald-600 rounded text-sm font-semibold"
-          >
-            Bulk Approve
-          </button>
-          <button
-            onClick={() => bulkAction("reject")}
-            className="px-3 py-1.5 bg-rose-500 rounded text-sm font-semibold"
-          >
-            Bulk Reject
-          </button>
-        </div>
+      {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
 
-        <div className="flex flex-col md:flex-row gap-4 justify-between items-center bg-[#1A1A1A] p-4 rounded-2xl border border-white/5 w-full md:w-auto">
-          <div className="flex items-center gap-2 bg-[#111111] px-3.5 py-2 rounded-xl border border-white/10 w-full md:w-80">
-            <Search className="w-4 h-4 text-gray-500" />
+      <div className="flex flex-col gap-3 border-b border-border pb-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <label htmlFor="job-search" className="sr-only">
+              Search jobs
+            </label>
             <input
-              type="text"
-              placeholder="Search jobs, company, location..."
+              id="job-search"
+              type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="bg-transparent border-0 outline-none text-sm text-white placeholder-gray-500 w-full"
+              placeholder="Title, company, or location"
+              className="input pl-9"
             />
           </div>
-
-          <div className="flex gap-1 bg-[#111111] p-1 rounded-xl w-full md:w-auto">
-            {(["all", "pending", "approved", "rejected"] as const).map(
-              (status) => (
-                <button
-                  key={status}
-                  onClick={() => setStatusFilter(status)}
-                  className={`px-4 py-1.5 text-xs font-semibold rounded-lg capitalize cursor-pointer transition-all ${
-                    statusFilter === status
-                      ? "bg-emerald-600 text-white"
-                      : "text-gray-400 hover:text-white"
-                  }`}
-                >
-                  {status}
-                </button>
-              ),
-            )}
+          <div>
+            <label htmlFor="job-status" className="sr-only">
+              Filter by status
+            </label>
+            <select
+              id="job-status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="select sm:w-44"
+            >
+              <option value="all">All statuses</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+            </select>
           </div>
         </div>
+
+        {selectedIds.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
+              {selectedIds.length} selected
+            </span>
+            <button
+              type="button"
+              disabled={actionLoading !== null}
+              onClick={() => bulkAction("approve")}
+              className="btn btn-secondary btn-sm"
+            >
+              {actionLoading === "bulk-approve" ? "Approving…" : "Bulk approve"}
+            </button>
+            <button
+              type="button"
+              disabled={actionLoading !== null}
+              onClick={() => bulkAction("reject")}
+              className="btn btn-danger btn-sm"
+            >
+              {actionLoading === "bulk-reject" ? "Rejecting…" : "Bulk reject"}
+            </button>
+          </div>
+        ) : null}
       </div>
 
-      {/* Job Postings list */}
       {loading ? (
-        <div className="py-20 text-center text-sm text-gray-400 bg-[#1A1A1A] rounded-3xl border border-white/5">
-          Loading job postings database...
-        </div>
-      ) : filteredJobs.length === 0 ? (
-        <div className="py-20 text-center text-sm text-gray-400 bg-[#1A1A1A] rounded-3xl border border-white/5">
-          No job postings found matching parameters.
-        </div>
+        <p className="border-y border-border py-12 text-center text-[13px] text-muted">
+          Loading jobs…
+        </p>
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          title="No jobs found."
+          description="Try adjusting your search or status filter."
+        />
       ) : (
-        <div className="grid grid-cols-1 gap-4">
-          {filteredJobs.map((job) => (
-            <div
-              key={job._id}
-              className="bg-[#1A1A1A] border border-white/5 hover:border-white/10 p-6 rounded-3xl transition-all flex flex-col md:flex-row justify-between items-start md:items-center gap-6"
-            >
-              <div className="flex items-start gap-3">
-                <input
-                  type="checkbox"
-                  checked={!!selected[job._id]}
-                  onChange={() => toggleSelect(job._id)}
-                />
-              </div>
-              <div className="flex-1">
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`px-2 py-0.5 rounded text-[10px] uppercase font-bold tracking-wider ${
-                      job.status === "approved"
-                        ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                        : job.status === "rejected"
-                          ? "bg-rose-500/10 text-rose-400 border border-rose-500/20"
-                          : "bg-amber-500/10 text-amber-400 border border-amber-500/20 animate-pulse"
-                    }`}
-                  >
-                    {job.status}
-                  </span>
-                  <span className="text-xs text-gray-500">
-                    Posted on {new Date(job.createdAt).toLocaleDateString()}
-                  </span>
-                </div>
-                <h3 className="text-xl font-bold text-white mt-2">
-                  {job.title}
-                </h3>
-                <span className="block text-sm font-semibold text-gray-400 mt-0.5">
-                  {job.company}
-                </span>
-
-                <div className="flex flex-wrap items-center gap-4 mt-4 text-xs text-gray-400">
-                  <span className="flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-gray-500" />{" "}
-                    {job.location}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <DollarSign className="w-3.5 h-3.5 text-gray-500" />$
-                    {(job.salaryMin / 1000).toFixed(0)}k - $
-                    {(job.salaryMax / 1000).toFixed(0)}k
-                  </span>
-                </div>
-
-                <div className="mt-4 text-xs text-gray-400 line-clamp-2 leading-relaxed bg-[#111111]/30 p-3 rounded-xl border border-white/5">
-                  {job.description}
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex flex-row md:flex-col gap-2 shrink-0 w-full md:w-auto">
-                {job.status !== "approved" && (
-                  <button
-                    disabled={actionLoading !== null}
-                    onClick={() => handleModeration(job._id, "approve")}
-                    className="flex-1 md:w-32 py-2 px-4 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
-                  >
-                    <CheckCircle className="w-3.5 h-3.5" />
-                    {actionLoading === `${job._id}-approve`
-                      ? "Approving..."
-                      : "Approve"}
-                  </button>
-                )}
-                {job.status !== "rejected" && (
-                  <button
-                    disabled={actionLoading !== null}
-                    onClick={() => handleModeration(job._id, "reject")}
-                    className="flex-1 md:w-32 py-2 px-4 rounded-xl text-xs font-bold border border-rose-500/30 hover:bg-rose-500/10 text-rose-400 flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
-                  >
-                    <XCircle className="w-3.5 h-3.5" />
-                    {actionLoading === `${job._id}-reject`
-                      ? "Rejecting..."
-                      : "Reject"}
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
+        <div className="panel overflow-x-auto">
+          <table className="table min-w-[920px]">
+            <thead>
+              <tr>
+                <th className="w-12">
+                  <span className="sr-only">Select</span>
+                </th>
+                <th>Role</th>
+                <th>Salary</th>
+                <th>Posted</th>
+                <th>Status</th>
+                <th className="text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((job) => (
+                <tr key={job._id}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      checked={!!selected[job._id]}
+                      onChange={() => toggleSelect(job._id)}
+                      aria-label={`Select ${job.title}`}
+                      className="h-4 w-4 accent-[var(--primary)]"
+                    />
+                  </td>
+                  <td>
+                    <span className="block font-medium text-foreground">
+                      {job.title}
+                    </span>
+                    <span className="mt-0.5 block text-[11px] text-muted">
+                      {job.company || "Company"} · {job.location || "Location"}
+                    </span>
+                    {job.description ? (
+                      <p className="mt-1 line-clamp-1 max-w-md text-[11px] text-muted">
+                        {job.description}
+                      </p>
+                    ) : null}
+                  </td>
+                  <td className="num">{formatSalary(job)}</td>
+                  <td className="num">{formatDate(job.createdAt)}</td>
+                  <td>
+                    <StatusBadge status={job.status} />
+                  </td>
+                  <td>
+                    <div className="flex justify-end gap-2">
+                      {job.status !== "approved" ? (
+                        <button
+                          type="button"
+                          disabled={actionLoading !== null}
+                          onClick={() => handleModeration(job._id, "approve")}
+                          className="btn btn-secondary btn-sm"
+                        >
+                          {actionLoading === `${job._id}-approve`
+                            ? "Approving…"
+                            : "Approve"}
+                        </button>
+                      ) : null}
+                      {job.status !== "rejected" ? (
+                        <button
+                          type="button"
+                          disabled={actionLoading !== null}
+                          onClick={() => handleModeration(job._id, "reject")}
+                          className="btn btn-danger btn-sm"
+                        >
+                          {actionLoading === `${job._id}-reject`
+                            ? "Rejecting…"
+                            : "Reject"}
+                        </button>
+                      ) : null}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

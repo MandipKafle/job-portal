@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
 
     const notifications = await NotificationService.getNotificationsByUser(user.userId);
     return apiResponse({ data: notifications });
-  } catch (error: any) {
-    return apiError(error.message || 'Failed to fetch notifications.', 500);
+  } catch (error: unknown) {
+    return apiError((error instanceof Error ? error.message : String(error)) || 'Failed to fetch notifications.', 500);
   }
 }

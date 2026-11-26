@@ -23,7 +23,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       message: 'Application rejected successfully.',
       data: application,
     });
-  } catch (error: any) {
-    return apiError(error.message || 'Failed to reject application.', 400);
+  } catch (error: unknown) {
+    return apiError((error instanceof Error ? error.message : String(error)) || 'Failed to reject application.', 400);
   }
 }

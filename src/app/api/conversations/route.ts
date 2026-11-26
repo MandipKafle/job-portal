@@ -2,7 +2,6 @@ import { NextRequest } from "next/server";
 import { dbConnect } from "../../../../src/lib/mongodb";
 import Conversation from "../../../../src/models/Conversation";
 import MessageModel from "@/models/Message";
-import Message from "../../../../src/models/Message";
 import { getAuthenticatedUser } from "../../../../src/lib/auth";
 import { apiResponse, apiError } from "../../../../src/lib/api-response";
 
@@ -24,7 +23,7 @@ export async function GET(req: NextRequest) {
 
     // compute unread counts per conversation for this user
     const convosWithUnread = await Promise.all(
-      convos.map(async (c: any) => {
+      convos.map(async (c: { _id: unknown; toObject: () => Record<string, unknown> }) => {
         const unreadCount = await MessageModel.countDocuments({
           conversationId: c._id,
           receiverId: user.userId,
@@ -35,8 +34,8 @@ export async function GET(req: NextRequest) {
     );
 
     return apiResponse({ data: convosWithUnread });
-  } catch (err: any) {
-    return apiError(err.message || "Failed to list conversations");
+  } catch (err: unknown) {
+    return apiError((err instanceof Error ? err.message : String(err)) || "Failed to list conversations");
   }
 }
 
@@ -67,7 +66,7 @@ export async function POST(req: NextRequest) {
     });
 
     return apiResponse({ data: convo });
-  } catch (err: any) {
-    return apiError(err.message || "Failed to create/open conversation");
+  } catch (err: unknown) {
+    return apiError((err instanceof Error ? err.message : String(err)) || "Failed to create/open conversation");
   }
 }

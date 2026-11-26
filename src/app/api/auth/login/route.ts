@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { dbConnect } from '@/lib/mongodb';
 import { AuthService } from '@/services/auth.service';
 import { apiResponse, apiError } from '@/lib/api-response';
@@ -29,10 +29,10 @@ export async function POST(request: NextRequest) {
     });
 
     return response;
-  } catch (error: any) {
-    if (error.name === 'ZodError') {
-      return apiError('Validation failed.', 400, error.errors);
+  } catch (error: unknown) {
+    if ((error instanceof Error && error.name === "ZodError")) {
+      return apiError('Validation failed.', 400, (error as { errors?: unknown }).errors);
     }
-    return apiError(error.message || 'Login failed.', 401);
+    return apiError((error instanceof Error ? error.message : String(error)) || 'Login failed.', 401);
   }
 }

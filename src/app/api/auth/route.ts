@@ -44,10 +44,10 @@ export async function POST(request: Request) {
     });
 
     return response;
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Auth API Error:', error);
     return NextResponse.json(
-      { error: 'Internal system error occurred.', details: error.message },
+      { error: 'Internal system error occurred.', details: (error instanceof Error ? error.message : String(error)) },
       { status: 500 }
     );
   }

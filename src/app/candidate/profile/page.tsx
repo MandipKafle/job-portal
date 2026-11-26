@@ -1,231 +1,377 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { User, Mail, FileText, BadgePlus, Sparkles, Save } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { Check, Loader2, Minus } from "lucide-react";
+import PageHeader from "@/components/ui/PageHeader";
+import Alert from "@/components/ui/Alert";
+import { initials } from "@/lib/format";
+
+type Me = {
+  _id: string;
+  name?: string;
+  email?: string;
+  candidateProfile?: {
+    bio?: string;
+    skills?: string[];
+    interests?: string[];
+    resumeUrl?: string;
+  };
+};
+
+type Notice = {
+  tone: "success" | "danger";
+  text: string;
+};
 
 export default function CandidateProfilePage() {
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
 
-  // Form states
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
   const [skills, setSkills] = useState("");
   const [interests, setInterests] = useState("");
   const [resumeUrl, setResumeUrl] = useState("");
 
-  const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
-
   useEffect(() => {
     let mounted = true;
-    async function load() {
-      setLoading(true);
+
+    (async () => {
       try {
         const res = await fetch("/api/users/me");
         const json = await res.json();
         if (!mounted) return;
-        if (json && json.success) {
-          const user = json.data;
-          setProfile(user);
-          setName(user.name || "");
-          setBio(user.candidateProfile?.bio || "");
-          setSkills(user.candidateProfile?.skills?.join(", ") || "");
-          setInterests(user.candidateProfile?.interests?.join(", ") || "");
-          setResumeUrl(user.candidateProfile?.resumeUrl || "");
-        }
-      } catch (err) {
-        console.error(err);
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    }
-    load();
-    return () => {
-      mounted = false;
-    };
-  }, []);
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setMessage(null);
-    try {
-      const res = await fetch("/api/users/me", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          bio,
-          skills,
-          interests,
-          resumeUrl,
-        }),
-      });
-      const json = await res.json();
-      if (json && json.success) {
-        const user = json.data;
+        if (!res.ok || !json?.success) {
+          throw new Error(json?.error || "Could not load your profile.");
+        }
+
+        const user: Me = json.data;
         setProfile(user);
         setName(user.name || "");
         setBio(user.candidateProfile?.bio || "");
         setSkills(user.candidateProfile?.skills?.join(", ") || "");
         setInterests(user.candidateProfile?.interests?.join(", ") || "");
         setResumeUrl(user.candidateProfile?.resumeUrl || "");
-        setMessage({ text: "Profile details updated successfully!", isError: false });
-      } else {
-        setMessage({ text: json?.error || "Failed to update profile.", isError: true });
+      } catch (err: unknown) {
+        if (mounted) {
+          setNotice({
+            tone: "danger",
+            text:
+              err instanceof Error
+                ? err.message
+                : "Could not load your profile.",
+          });
+        }
+      } finally {
+        if (mounted) setLoading(false);
       }
-    } catch (err: any) {
-      console.error("Save profile failed:", err);
-      setMessage({ text: "An error occurred while saving profile.", isError: true });
+    })();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const completeness = useMemo(() => {
+    const fields = [
+      name,
+      bio,
+      skills,
+      interests,
+      resumeUrl,
+    ];
+    return Math.round(
+      (fields.filter((field) => field.trim().length > 0).length /
+        fields.length) *
+        100,
+    );
+  }, [name, bio, skills, interests, resumeUrl]);
+
+  const missing = [
+    { label: "Name", done: name.trim().length > 0 },
+    { label: "Short bio", done: bio.trim().length > 0 },
+    { label: "Skills", done: skills.trim().length > 0 },
+    { label: "Interests", done: interests.trim().length > 0 },
+    { label: "Resume link", done: resumeUrl.trim().length > 0 },
+  ];
+
+  const handleSave = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSaving(true);
+    setNotice(null);
+
+    try {
+      const res = await fetch("/api/users/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, bio, skills, interests, resumeUrl }),
+      });
+      const json = await res.json();
+
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Could not save your profile.");
+      }
+
+      const user: Me = json.data;
+      setProfile(user);
+      setName(user.name || "");
+      setBio(user.candidateProfile?.bio || "");
+      setSkills(user.candidateProfile?.skills?.join(", ") || "");
+      setInterests(user.candidateProfile?.interests?.join(", ") || "");
+      setResumeUrl(user.candidateProfile?.resumeUrl || "");
+      setNotice({ tone: "success", text: "Profile saved." });
+    } catch (err: unknown) {
+      setNotice({
+        tone: "danger",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Could not save your profile.",
+      });
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="max-w-4xl mx-auto text-white">
-      <div className="mb-8">
-        <h2 className="text-3xl font-extrabold tracking-tight">My Profile (CV)</h2>
-        <p className="text-gray-400 mt-1">
-          Keep your career details, professional interests, and active contact parameters updated for recruitment matching.
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Candidate / Profile"
+        title="The short version of you."
+        description="One page, kept current. Recruiters see this when you apply, and matches use the same skills and interests."
+        actions={
+          <Link href="/candidate" className="btn btn-secondary btn-sm">
+            Back to roles
+          </Link>
+        }
+      />
+
+      {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
 
       {loading ? (
-        <div className="py-20 text-center text-sm text-gray-400 bg-[#1A1A1A] rounded-3xl border border-white/5">
-          Retrieving candidate registry profile...
-        </div>
+        <p className="border-y border-border py-12 text-center text-[13px] text-muted">
+          Loading your profile…
+        </p>
       ) : (
-        <form onSubmit={handleSave} className="space-y-6">
-          {message && (
-            <div
-              className={`p-4 rounded-xl text-sm font-semibold border ${
-                message.isError
-                  ? "bg-rose-500/10 text-rose-400 border-rose-500/20"
-                  : "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-              }`}
-            >
-              {message.text}
-            </div>
-          )}
-
-          {/* Core Info */}
-          <div className="bg-[#1A1A1A] p-6 rounded-3xl border border-white/5 space-y-4">
-            <h3 className="text-lg font-bold flex items-center gap-2 border-b border-white/5 pb-3">
-              <User className="w-5 h-5 text-[#F4B400]" /> Core Personal Details
-            </h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
-                  Full Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full p-3 bg-[#111111] border border-white/10 rounded-xl focus:border-[#F4B400] outline-none text-sm transition-all"
-                />
+        <div className="grid gap-10 lg:grid-cols-[1fr_300px]">
+          <form onSubmit={handleSave} className="min-w-0">
+            <section className="border-b border-border pb-8">
+              <div className="flex items-baseline gap-3">
+                <span className="font-mono text-[10px] text-primary">01</span>
+                <h2 className="font-serif text-xl leading-tight">Identity</h2>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
-                  Email Address (Read-only)
-                </label>
-                <div className="w-full p-3 bg-[#111111]/50 border border-white/5 rounded-xl text-sm text-gray-500 flex items-center gap-2">
-                  <Mail className="w-4 h-4" /> {profile?.email}
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="name" className="label">
+                    Full name
+                  </label>
+                  <input
+                    id="name"
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    className="input"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="email" className="label">
+                    Email
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    readOnly
+                    value={profile?.email || ""}
+                    className="input bg-card-secondary text-muted"
+                  />
+                  <p className="hint">Used to sign in. Contact support to change it.</p>
                 </div>
               </div>
-            </div>
-          </div>
+            </section>
 
-          {/* Professional Context */}
-          <div className="bg-[#1A1A1A] p-6 rounded-3xl border border-white/5 space-y-4">
-            <h3 className="text-lg font-bold flex items-center gap-2 border-b border-white/5 pb-3">
-              <Sparkles className="w-5 h-5 text-[#F4B400]" /> Professional Summary
-            </h3>
-
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
-                Professional Bio
-              </label>
-              <textarea
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-                rows={4}
-                placeholder="Briefly describe your profile, experience, and what values you bring to teams..."
-                className="w-full p-3 bg-[#111111] border border-white/10 rounded-xl focus:border-[#F4B400] outline-none text-sm transition-all resize-none"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
-                  Skills (Comma-separated)
-                </label>
-                <input
-                  type="text"
-                  value={skills}
-                  onChange={(e) => setSkills(e.target.value)}
-                  placeholder="TypeScript, Next.js, React, Node.js, Mongoose"
-                  className="w-full p-3 bg-[#111111] border border-white/10 rounded-xl focus:border-[#F4B400] outline-none text-sm transition-all"
-                />
-                <span className="block text-[10px] text-gray-500 mt-1">
-                  Separate each skill parameter with a comma.
-                </span>
+            <section className="border-b border-border py-8">
+              <div className="flex items-baseline gap-3">
+                <span className="font-mono text-[10px] text-primary">02</span>
+                <h2 className="font-serif text-xl leading-tight">About you</h2>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
-                  Job Interests (Comma-separated)
+              <div className="mt-5">
+                <label htmlFor="bio" className="label">
+                  Short bio
+                </label>
+                <textarea
+                  id="bio"
+                  value={bio}
+                  onChange={(event) => setBio(event.target.value)}
+                  rows={5}
+                  placeholder="What you work on, what you want next, and how you like to work."
+                  className="textarea"
+                />
+                <p className="hint">Two or three sentences is enough.</p>
+              </div>
+            </section>
+
+            <section className="border-b border-border py-8">
+              <div className="flex items-baseline gap-3">
+                <span className="font-mono text-[10px] text-primary">03</span>
+                <h2 className="font-serif text-xl leading-tight">
+                  Skills and interests
+                </h2>
+              </div>
+
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="skills" className="label">
+                    Skills
+                  </label>
+                  <input
+                    id="skills"
+                    type="text"
+                    value={skills}
+                    onChange={(event) => setSkills(event.target.value)}
+                    placeholder="TypeScript, Next.js, PostgreSQL"
+                    className="input"
+                  />
+                  <p className="hint">Separate with commas.</p>
+                </div>
+                <div>
+                  <label htmlFor="interests" className="label">
+                    Interests
+                  </label>
+                  <input
+                    id="interests"
+                    type="text"
+                    value={interests}
+                    onChange={(event) => setInterests(event.target.value)}
+                    placeholder="Backend, developer tools, data"
+                    className="input"
+                  />
+                  <p className="hint">Used for matched roles.</p>
+                </div>
+              </div>
+            </section>
+
+            <section className="py-8">
+              <div className="flex items-baseline gap-3">
+                <span className="font-mono text-[10px] text-primary">04</span>
+                <h2 className="font-serif text-xl leading-tight">Resume</h2>
+              </div>
+
+              <div className="mt-5">
+                <label htmlFor="resumeUrl" className="label">
+                  Resume link
                 </label>
                 <input
-                  type="text"
-                  value={interests}
-                  onChange={(e) => setInterests(e.target.value)}
-                  placeholder="Backend, Frontend, Fullstack, AI Research"
-                  className="w-full p-3 bg-[#111111] border border-white/10 rounded-xl focus:border-[#F4B400] outline-none text-sm transition-all"
+                  id="resumeUrl"
+                  type="url"
+                  value={resumeUrl}
+                  onChange={(event) => setResumeUrl(event.target.value)}
+                  placeholder="https://example.com/resume.pdf"
+                  className="input"
                 />
-                <span className="block text-[10px] text-gray-500 mt-1">
-                  Used to compute matching score indicators for job opportunities.
+                <p className="hint">
+                  A public link to a PDF or a hosted resume page. Required before
+                  you can apply.
+                </p>
+              </div>
+            </section>
+
+            <div className="flex items-center justify-between gap-4 border-t border-border pt-6">
+              <p className="text-[11px] leading-5 text-muted">
+                Changes apply to future applications. Existing applications keep
+                the resume you sent.
+              </p>
+              <button
+                type="submit"
+                disabled={saving}
+                className="btn btn-primary shrink-0"
+              >
+                {saving ? (
+                  <>
+                    <Loader2
+                      className="h-4 w-4 animate-spin"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    Saving…
+                  </>
+                ) : (
+                  "Save profile"
+                )}
+              </button>
+            </div>
+          </form>
+
+          <aside className="lg:sticky lg:top-24 lg:self-start">
+            <div className="panel p-5">
+              <div className="flex items-center gap-3">
+                <span className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card-secondary font-mono text-[12px]">
+                  {initials(profile?.name)}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-medium">
+                    {profile?.name || "Your name"}
+                  </p>
+                  <p className="truncate text-[11px] text-muted">
+                    {profile?.email || "Email"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-5 flex items-baseline justify-between">
+                <span className="eyebrow">Profile strength</span>
+                <span className="font-mono text-[12px] text-foreground">
+                  {completeness}%
                 </span>
               </div>
+              <div className="mt-2 h-1 overflow-hidden rounded-full bg-card-secondary">
+                <div
+                  className="h-full bg-primary transition-[width] duration-300"
+                  style={{ width: `${completeness}%` }}
+                />
+              </div>
+
+              <ul className="mt-5 space-y-2.5 border-t border-border pt-4">
+                {missing.map((item) => (
+                  <li
+                    key={item.label}
+                    className="flex items-center gap-2 text-[12px]"
+                  >
+                    {item.done ? (
+                      <Check
+                        className="h-3.5 w-3.5 text-success"
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Minus
+                        className="h-3.5 w-3.5 text-muted"
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span
+                      className={item.done ? "text-muted" : "text-foreground"}
+                    >
+                      {item.label}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </div>
-          </div>
 
-          {/* Attachments */}
-          <div className="bg-[#1A1A1A] p-6 rounded-3xl border border-white/5 space-y-4">
-            <h3 className="text-lg font-bold flex items-center gap-2 border-b border-white/5 pb-3">
-              <FileText className="w-5 h-5 text-[#F4B400]" /> Resume & Verification Links
-            </h3>
-
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
-                Resume Document URL
-              </label>
-              <input
-                type="url"
-                value={resumeUrl}
-                onChange={(e) => setResumeUrl(e.target.value)}
-                placeholder="https://example.com/your-resume-file.pdf"
-                className="w-full p-3 bg-[#111111] border border-white/10 rounded-xl focus:border-[#F4B400] outline-none text-sm transition-all"
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end pt-2">
-            <button
-              type="submit"
-              disabled={saving}
-              className="py-3 px-8 rounded-xl bg-[#F4B400] hover:bg-[#FFC72C] text-black font-bold text-sm shadow-md transition-all hover:scale-[1.02] disabled:opacity-60 flex items-center gap-2 cursor-pointer"
-            >
-              <Save className="w-4 h-4" />
-              {saving ? "Saving Profile..." : "Save Profile Details"}
-            </button>
-          </div>
-        </form>
+            <p className="mt-4 text-[11px] leading-5 text-muted">
+              Your profile is visible to recruiters when you apply, and to
+              administrators reviewing the board.
+            </p>
+          </aside>
+        </div>
       )}
     </div>
   );
